@@ -3990,7 +3990,8 @@ function buildNav(){
   }).join('')+`<button id="navMore" onclick="toggleMore()"><i>⋯</i>ещё</button>`;
   const sh=$('#moreSheet');
   if(sh)sh.innerHTML=VIEWS.map(([k,l,e])=>
-    `<button data-v="${k}" onclick="go('${k}')"><i>${e}</i><span>${SHORT[k]||l}</span></button>`).join('');
+    `<button data-v="${k}" onclick="go('${k}')"><i>${e}</i><span>${SHORT[k]||l}</span></button>`).join('')
+    +`<button onclick="toggleMore();openData()" aria-label="Мои данные"><i>⤓</i><span>данные</span></button>`;
   syncMore();
 }
 function toggleMore(){
