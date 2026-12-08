@@ -3364,6 +3364,7 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
     <div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">
       <button class="btn" onclick="exportData()">⤓ экспорт в файл</button>
       <button class="btn ghost" onclick="document.getElementById('importFile').click()">⤒ импорт</button>
+      <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importData(this)">
       <a class="btn ghost" href="widget.html" target="_blank" rel="noopener">📱 виджет на телефон</a>
       <button class="btn ghost" onclick="resetFocusWeek()">⏱ обнулить фокус</button>
       <button class="btn ghost" onclick="resetAll()">сбросить всё</button>
@@ -8197,6 +8198,7 @@ async function exportData(){
 }
 async function importData(input){
   const f=input.files[0]; if(!f){return}
+  if(!confirm('Загрузить данные из файла «'+f.name+'»?\n\nЗаписи, которые сейчас в этом браузере, будут заменены содержимым файла.')){input.value='';return}
   let txt; try{txt=await f.text()}catch(e){return toast('Не получилось прочитать файл')}
   input.value='';
   try{S=Object.assign(seed(),JSON.parse(txt))}
