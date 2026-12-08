@@ -97,10 +97,10 @@
   @keyframes wiggle{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
 
   /* ───────── два дела ───────── */
-  .tasks{flex:0 0 auto;display:grid;gap:4px;margin-top:7px}
+  .tasks{flex:0 0 auto;display:grid;gap:3px;margin-top:5px}
   .t{
     display:flex;align-items:center;gap:6px;min-width:0;
-    padding:5px 8px;border-radius:9px;
+    padding:3px 7px;border-radius:8px;
     background:rgba(230,185,129,.055);
     border:1px solid rgba(230,185,129,.11);
   }
@@ -114,6 +114,28 @@
   }
   .t.empty{background:transparent;border-color:rgba(230,185,129,.07)}
   .t.empty .x{color:var(--muted);font-weight:500}
+
+  /* галочка дела */
+  .t .k{
+    flex:0 0 auto;width:13px;height:13px;border-radius:50%;
+    border:1.3px solid rgba(230,185,129,.45);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;position:relative;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .t .k:after{
+    content:'';position:absolute;inset:-9px;   /* удобно попадать пальцем */
+  }
+  .t .k.on{border-color:var(--gold);background:rgba(230,185,129,.16)}
+  .t .k.on:before{
+    content:'';width:7px;height:4px;margin-top:-2px;
+    border-left:1.6px solid var(--gold);border-bottom:1.6px solid var(--gold);
+    transform:rotate(-45deg);
+  }
+  .t.done .x{text-decoration:line-through;text-decoration-thickness:1px;opacity:.5}
+  .t.done .h{opacity:.55}
+  .w{cursor:pointer}
+  .t .k{cursor:pointer}
 
   /* ───────── правая колонка: фото + лимит ───────── */
   .right{display:grid;grid-template-rows:100px 100px;gap:8px;align-content:start}
@@ -164,7 +186,7 @@
   }
   @media (min-height:340px){
     body{display:flex;align-items:center;justify-content:center;background:#0A1C17}
-    .w{flex:0 0 auto;width:min(100%,540px);height:238px}
+    .w{flex:0 0 auto;width:min(100%,540px);height:252px}
   }
   @media (max-width:372px){
     .main{grid-template-columns:minmax(0,1fr) 86px;gap:8px}
@@ -176,6 +198,8 @@
 </style>
 </head>
 <body>
+<script src="sync-config.js"></script>
+<script src="sync.js"></script>
 <div class="w">
   <div class="main">
 
@@ -228,9 +252,11 @@
         </span>
       </div>
 
-      <div class="tasks">
-        <div class="t" id="t1"><span class="h" id="t1h"></span><span class="x" id="t1x">—</span></div>
-        <div class="t" id="t2"><span class="h" id="t2h"></span><span class="x" id="t2x">—</span></div>
+      <div class="tasks" id="tasks">
+        <div class="t" id="t1"><span class="k" id="t1k"></span><span class="h" id="t1h"></span><span class="x" id="t1x">—</span></div>
+        <div class="t" id="t2"><span class="k" id="t2k"></span><span class="h" id="t2h"></span><span class="x" id="t2x">—</span></div>
+        <div class="t" id="t3"><span class="k" id="t3k"></span><span class="h" id="t3h"></span><span class="x" id="t3x">—</span></div>
+        <div class="t" id="t4"><span class="k" id="t4k"></span><span class="h" id="t4h"></span><span class="x" id="t4x">—</span></div>
       </div>
     </div>
 
@@ -250,23 +276,38 @@
 /* виджет читает те же записи, что кабинет: тот же адрес сайта → тот же localStorage */
 var LS = 'vi_kabinet_v2';
 
+/* ── обвязка для sync.js: он берёт данные и отдаёт их через эти три функции ── */
+(function(){
+  function raw(){ return localStorage.getItem(LS) || '{}'; }
+  window.syncGetRaw = raw;
+  window.syncLocalTs = function(){
+    try{ return (JSON.parse(raw())._ts) || 0; }catch(e){ return 0; }
+  };
+  window.syncApplyRaw = function(r){
+    try{
+      localStorage.setItem(LS, r);
+      if (window.__widgetRender) window.__widgetRender();
+    }catch(e){}
+  };
+})();
+
 /* ── фразы: 15 штук, за день проходят все, каждый день в новом порядке ── */
 var PHRASES = [
-  'Здесь начинается твоя новая реальность. Войди в неё как королева.',
-  'Твоё личное пространство силы. Дыши глубоко, твори смело, живи осознанно.',
-  'Мир внутри тебя важнее шума снаружи. Добро пожаловать домой.',
-  'Ты — не просто гость в этой жизни. Ты — её автор.',
-  'Там, где заканчиваются слова, начинается твоя истинная сила.',
-  'Выдохни. Ты в безопасности. Здесь тебя ждут только твои мечты и твои правила.',
-  'Твой тихий остров в океане дел. Позволь себе быть.',
-  'Каждый шаг здесь — это инвестиция в ту себя, которой ты станешь через год.',
-  'Не торопись. Твой темп — самый правильный. Просто будь.',
-  'Фокус на главном. Твои мысли создают твою реальность. Начнём?',
-  'Мечтай масштабно. Действуй бережно. Побеждай красиво.',
-  'Сегодня — идеальный день, чтобы стать ещё на 1% ближе к себе.',
-  'Твоя жизнь — твой холст. Возьми кисть и рисуй.',
-  'Твоя зона комфорта и роста.',
-  'Создавая себя заново.'
+  "Здесь начинается твоя новая реальность. Войди в неё как королева.",
+  "Твоё личное пространство силы. Дыши глубоко, твори смело, живи осознанно.",
+  "Мир внутри тебя важнее шума снаружи. Добро пожаловать домой.",
+  "Ты — не просто гость в этой жизни. Ты — её автор.",
+  "Там, где заканчиваются слова, начинается твоя истинная сила.",
+  "Выдохни. Ты в безопасности. Здесь тебя ждут только твои мечты и твои правила.",
+  "Твой тихий остров в океане дел. Позволь себе быть.",
+  "Каждый шаг здесь — это инвестиция в ту себя, которой ты станешь через год.",
+  "Не торопись. Твой темп — самый правильный. Просто будь.",
+  "Фокус на главном. Твои мысли создают твою реальность. Начнём?",
+  "Мечтай масштабно. Действуй бережно. Побеждай красиво.",
+  "Сегодня — идеальный день, чтобы стать ещё на 1% ближе к себе.",
+  "Твоя жизнь — твой холст. Возьми кисть и рисуй.",
+  "Твоя зона комфорта и роста.",
+  "Создавая себя заново."
 ];
 
 var PKEY = 'vi_widget_phrase_v1';   /* состояние фразы храним отдельно от данных кабинета */
@@ -402,35 +443,43 @@ function renderData(){
   }
   if (ball) ball.style.transform = '';
 
-  /* два ближайших дела */
-  var slots = [1, 2];
+  /* четыре ближайших дела на сегодня: сначала открытые, потом уже сделанные */
+  var order = tasks.slice().sort(function(a, b){
+    return String(a.time || '99:99').localeCompare(String(b.time || '99:99'));
+  });
+  var slots = [1, 2, 3, 4];
   for (var k = 0; k < slots.length; k++){
     var n = slots[k];
     var row = document.getElementById('t' + n);
+    var kEl = document.getElementById('t' + n + 'k');
     var hEl = document.getElementById('t' + n + 'h');
     var xEl = document.getElementById('t' + n + 'x');
-    var item = open[k];
+    var item = order[k];
+
+    row.classList.remove('done');
+    if (kEl){ kEl.classList.remove('on'); kEl.removeAttribute('data-tid'); }
 
     if (item){
       row.classList.remove('empty');
+      if (kEl){
+        kEl.style.visibility = 'visible';
+        if (item.id) kEl.setAttribute('data-tid', item.id);
+        if (item.done) kEl.classList.add('on');
+      }
+      if (item.done) row.classList.add('done');
       hEl.textContent = item.time || '';
       xEl.textContent = item.text || 'дело';
-    } else if (k === 0){
-      row.classList.remove('empty');
-      hEl.textContent = '';
-      if (!total){
-        row.classList.add('empty');
-        xEl.textContent = S ? 'на сегодня дел нет' : 'открой кабинет';
-      } else if (done === total){
-        row.classList.add('empty');
-        xEl.textContent = 'всё закрыто на сегодня ♡';
-      } else {
-        xEl.textContent = 'свободно';
-      }
     } else {
       row.classList.add('empty');
+      if (kEl) kEl.style.visibility = 'hidden';
       hEl.textContent = '';
-      xEl.textContent = total && done === total ? 'хорошего вечера' : '—';
+      if (k === 0){
+        if (!total) xEl.textContent = 'на сегодня дел нет — нажми, чтобы открыть кабинет';
+        else if (done === total) xEl.textContent = 'всё закрыто на сегодня \u2661';
+        else xEl.textContent = 'свободно';
+      } else {
+        xEl.textContent = total && done === total ? 'хорошего вечера' : '—';
+      }
     }
   }
 
@@ -460,6 +509,50 @@ function renderData(){
   }
 }
 
+/* ── отметить или снять дело, не уходя в кабинет ── */
+function toggleTask(id){
+  if (!id) return;
+  var S;
+  try { S = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { S = null; }
+  if (!S || !Array.isArray(S.tasks)) return;
+  var t = null;
+  for (var i = 0; i < S.tasks.length; i++){
+    if (String(S.tasks[i].id) === String(id)){ t = S.tasks[i]; break; }
+  }
+  if (!t) return;
+  t.done = !t.done;
+  S._ts = Date.now();
+  try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { return; }
+  renderData();
+  /* отправить на сервер, только если в этом браузере уже есть вход */
+  var signed = window.SyncEngine && SyncEngine.info && SyncEngine.info().signedIn;
+  if (signed && window.syncDirty) { try { window.syncDirty(); } catch (e) {} }
+  if (window.navigator && navigator.vibrate) { try { navigator.vibrate(8); } catch (e) {} }
+}
+
+function openCabinet(){ location.href = 'index.html'; }
+
+window.__widgetRender = renderData;
+
+/* ── вся карточка кликабельна, кроме галочки ── */
+document.addEventListener('click', function(e){
+  var k = e.target && e.target.closest ? e.target.closest('.k') : null;
+  if (k){
+    e.preventDefault(); e.stopPropagation();
+    toggleTask(k.getAttribute('data-tid'));
+    return;
+  }
+  openCabinet();
+}, true);
+
+/* ── свежие данные с сервера при открытии ── */
+if (window.SyncEngine){
+  SyncEngine.subscribe(function(){ renderData(); });
+  setTimeout(function(){
+    try { if (SyncEngine.info().signedIn) SyncEngine.syncNow(); } catch (e) {}
+  }, 400);
+}
+
 var lastW = 0;
 function renderAll(){
   var now = new Date();
@@ -474,7 +567,14 @@ window.addEventListener('resize', function(){
   if (window.innerWidth !== lastW){ lastW = window.innerWidth; renderData(); }
 });
 window.addEventListener('focus', renderAll);
-document.addEventListener('visibilitychange', function(){ if (!document.hidden) renderAll(); });
+document.addEventListener('visibilitychange', function(){
+  if (!document.hidden){
+    renderAll();
+    if (window.SyncEngine){
+      try { if (SyncEngine.info().signedIn) SyncEngine.syncNow(); } catch (e) {}
+    }
+  }
+});
 </script>
 </body>
 </html>
