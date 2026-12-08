@@ -3914,8 +3914,10 @@ select option:checked{background:#2A5246;color:var(--gold-strong)}
     <div class="gal-top">
       <input class="gal-name" id="visTitle" value="Моя карта желаний" oninput="setVisTitle(this.value)">
       <span class="pill xs" id="galCount">пусто</span>
+      <span class="pill xs" id="galCloud" hidden></span>
       <button class="btn small" onclick="visPick()">+ фото</button>
       <button class="btn small ghost" onclick="addVisLink()">+ ссылка</button>
+      <button class="btn small ghost" id="visCloud" onclick="photosToCloud()" hidden>☁ в облако</button>
       <input type="file" id="visFile" accept="image/*" multiple hidden onchange="onVisFiles(this)">
     </div>
     <div class="gal-scroll">
@@ -3941,6 +3943,8 @@ select option:checked{background:#2A5246;color:var(--gold-strong)}
     <span class="opill" id="oraclePill">карточка дня</span>
   </div>
 </div>
+<script src="photos-config.js"></script>
+<script src="cloud.js"></script>
 <script src="sync-config.js"></script>
 <script src="sync.js"></script>
 <script>
@@ -5544,7 +5548,64 @@ function resizeToDataURL(file,max,q){
   });
 }
 /* ---- галереи фото: полный снимок живёт в IndexedDB, в состоянии только миниатюра ---- */
-const GAL_THUMB=150, GAL_FULL=1400;
+const GAL_THUMB=150, GAL_FULL=1400, PHOTO_THUMB=320;
+
+/* ---- облачное хранилище фото (Supabase Storage) ----
+   Пока в photos-config.js пусто, on() возвращает false и всё работает
+   по-старому, локально. ---- */
+const PhotoStore={
+  cfg(){const c=window.PHOTO_STORAGE||{};return (c.url&&c.key)?c:null},
+  on(){return !!PhotoStore.cfg()},
+  base(){const c=PhotoStore.cfg();return c?c.url.replace(/\/+$/,''):''},
+  bucket(){const c=PhotoStore.cfg();return (c&&c.bucket)||'photos'},
+  publicUrl(path){return PhotoStore.base()+'/storage/v1/object/public/'+PhotoStore.bucket()+'/'+path},
+  keyNow(){
+    const c=PhotoStore.cfg();
+    const t=(window.CloudSync&&CloudSync.token&&CloudSync.token())||'';
+    return t||(c?c.key:'');
+  },
+  async put(path,blob){
+    const c=PhotoStore.cfg(); if(!c)throw new Error('хранилище не настроено');
+    let r;
+    try{
+      r=await fetch(PhotoStore.base()+'/storage/v1/object/'+PhotoStore.bucket()+'/'+path,{
+        method:'POST',
+        headers:{
+          'apikey':c.key,
+          'Authorization':'Bearer '+PhotoStore.keyNow(),
+          'Content-Type':blob.type||'image/jpeg',
+          'x-upsert':'true',
+          'cache-control':'max-age=31536000'
+        },
+        body:blob
+      });
+    }catch(e){ throw new Error('нет связи с хранилищем') }
+    if(!r.ok){
+      let msg=''; try{msg=await r.text()}catch(e){}
+      throw new Error('хранилище: '+r.status+' '+(msg||'').slice(0,120));
+    }
+    return PhotoStore.publicUrl(path);
+  },
+  async del(path){
+    const c=PhotoStore.cfg(); if(!c||!path)return;
+    try{
+      await fetch(PhotoStore.base()+'/storage/v1/object/'+PhotoStore.bucket()+'/'+path,{
+        method:'DELETE',
+        headers:{'apikey':c.key,'Authorization':'Bearer '+PhotoStore.keyNow()}
+      });
+    }catch(e){}
+  }
+};
+function dataURLtoBlob(u){
+  const m=/^data:([^;]+);base64,(.*)$/.exec(u||'');
+  if(!m)throw new Error('не картинка');
+  const bin=atob(m[2]), arr=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+  return new Blob([arr],{type:m[1]});
+}
+function photoKey(){
+  return 'u/'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+}
 const GAL_URLS=new Map();
 
 function imgToBlob(file,max,q){
@@ -5646,6 +5707,21 @@ async function galAdd(files,arr,limit){
   const list=[...(files||[])].filter(f=>f.type.startsWith('image/')).slice(0,limit||12);
   let ok=0;
   for(const f of list){
+    /* 1. пробуем облако — тогда фото увидят все устройства */
+    if(PhotoStore.on()){
+      try{
+        const thumb=await resizeToDataURL(f,PHOTO_THUMB,0.7);
+        const big=await imgToBlob(f,GAL_FULL,0.85);
+        const key=photoKey();
+        const tPath=key+'-small.jpg', fPath=key+'.jpg';
+        await PhotoStore.put(tPath,dataURLtoBlob(thumb));
+        await PhotoStore.put(fPath,big);
+        arr.push({id:uid(),img:PhotoStore.publicUrl(tPath),full:PhotoStore.publicUrl(fPath),
+                  remote:{t:tPath,f:fPath},cap:'',size:'sq'});
+        ok++; continue;
+      }catch(e){ /* нет связи или правила не пускают — кладём локально */ }
+    }
+    /* 2. локально, в память браузера */
     try{
       const thumb=await resizeToDataURL(f,GAL_THUMB,0.62);
       const big=await imgToBlob(f,GAL_FULL,0.85);
@@ -5660,8 +5736,38 @@ async function galAdd(files,arr,limit){
   }
   return ok;
 }
+/* перенос уже добавленных фото в облако */
+async function photosToCloud(){
+  if(!PhotoStore.on())return toast('Сначала подключи хранилище');
+  const locals=S.vision.filter(v=>v.full&&!/^https?:/.test(v.full));
+  if(!locals.length)return toast('Все фото уже в облаке');
+  toast('Переношу в облако…');
+  let ok=0;
+  for(const v of locals){
+    try{
+      const blob=await FILES.get(v.full);
+      if(!blob)continue;
+      const key=photoKey();
+      const tPath=key+'-small.jpg', fPath=key+'.jpg';
+      await PhotoStore.put(tPath,dataURLtoBlob(await resizeDataURL(v.img||'',PHOTO_THUMB,0.7)));
+      await PhotoStore.put(fPath,blob);
+      v.img=PhotoStore.publicUrl(tPath);
+      v.full=PhotoStore.publicUrl(fPath);
+      v.remote={t:tPath,f:fPath};
+      ok++;
+    }catch(e){}
+  }
+  save(); renderVision();
+  toast(ok?('В облако перенесено: '+ok):'Не получилось — проверь связь');
+}
 function galDel(it){
-  if(!it||!it.full)return;
+  if(!it)return;
+  if(it.remote){
+    PhotoStore.del(it.remote.t);
+    PhotoStore.del(it.remote.f);
+    return;
+  }
+  if(!it.full)return;
   FILES.del(it.full);
   const u=GAL_URLS.get(it.full);
   if(u){URL.revokeObjectURL(u);GAL_URLS.delete(it.full)}
@@ -5745,6 +5851,8 @@ function closeVision(){
 }
 function openFull(el){
   const f=$('#galFull'), im=$('#galFullImg'); if(!f||!im)return;
+  const full=(el&&el.dataset&&el.dataset.full)||'';
+  if(/^https?:/i.test(full)){ im.src=full; f.classList.add('open'); return }
   const src=(typeof el==='string')?el:(el&&el.src)||'';
   im.src=src; f.classList.add('open');
   const id=el&&el.dataset&&el.dataset.gal;
@@ -5787,10 +5895,24 @@ function renderVision(){
   const c1=$('#visCount'); if(c1)c1.textContent=n;
   const c2=$('#galCount'); if(c2)c2.textContent=n?n+' '+visCountWord(n):'пусто';
   const ti=$('#visTitle'); if(ti&&document.activeElement!==ti)ti.value=S.visionTitle||'Моя карта желаний';
+  const cb=$('#visCloud');
+  if(cb)cb.hidden=!(PhotoStore.on()&&S.vision.some(v=>v.full&&!/^https?:/.test(v.full)));
+  const cl=$('#galCloud');
+  if(cl){
+    if(!S.vision.length){cl.hidden=true}
+    else if(!PhotoStore.on()){
+      cl.hidden=false; cl.textContent='только здесь';
+      cl.title='Хранилище не подключено — фото видны лишь на этом устройстве';
+    }else{
+      const nCloud=S.vision.filter(v=>v.remote).length;
+      cl.hidden=false; cl.textContent='☁ '+nCloud;
+      cl.title='Фото в общем хранилище — доступны на всех устройствах';
+    }
+  }
   const g=$('#galGrid'); if(!g)return;
   g.innerHTML=S.vision.map(v=>`
     <div class="vb-item ${v.size||'sq'}">
-      <img src="${v.img}" alt="" loading="lazy" data-gal="${v.full||''}" onclick="openFull(this)">
+      <img src="${v.img}" alt="" loading="lazy" data-full="${v.full||''}" data-gal="${v.remote?'':(v.full||'')}" onclick="openFull(this)">
       <div class="vb-ctrl">
         <button onclick="event.stopPropagation();cycleVis('${v.id}')" title="размер плитки">⠴</button>
         <button onclick="event.stopPropagation();delVis('${v.id}')" title="удалить">✕</button>
@@ -7231,7 +7353,7 @@ function delDevRef(id){return devDelRef(id)}
 function setDevCap(id,v){return devCap(id,v)}
 function refsHTML(refs,owner){
   return refs.map(r=>`<div class="cr-item ${r.size||'sq'}">
-      <img src="${r.img}" alt="" data-gal="${r.full||''}">
+      <img src="${r.img}" alt="" data-gal="${r.remote?'':(r.full||'')}">
       <div class="cr-ctrl">
         <button onclick="cycle${owner}Ref('${r.id}')" title="размер">◰</button>
         <button onclick="del${owner}Ref('${r.id}')" title="удалить">✕</button>
@@ -8472,7 +8594,7 @@ function openData(){
 
 /* ============ синхронизация: панель ============ */
 const SYNC_COPY={off:'только это устройство',idle:'не подключено',connecting:'соединяюсь…',on:'включена',error:'ошибка'};
-function syncState(){return (window.SyncEngine&&window.SyncEngine.info())||{configured:false,status:'off'}}
+function syncState(){return (window.CloudSync&&window.CloudSync.info())||(window.SyncEngine&&window.SyncEngine.info())||{configured:false,status:'off'}}
 function syncClock(ts){
   if(!ts) return 'ещё не было';
   const d=new Date(ts),p=n=>String(n).padStart(2,'0');
@@ -8482,7 +8604,7 @@ function renderSyncBox(){
   const box=$('#syncBox'); if(!box) return;
   const s=syncState();
   if(!s.configured){
-    box.innerHTML=`<p class="xs muted">Не настроена. Записи живут только в этом браузере — ниже есть перенос кодом. Чтобы правки с телефона сразу появлялись на компьютере, подключи синхронизацию: инструкция «КАК-ПОДКЛЮЧИТЬ-СИНХРОНИЗАЦИЮ.md» рядом с файлом.</p>`;
+    box.innerHTML=`<p class="xs muted">Не настроена. Записи и фото живут только в этом браузере. Чтобы они появлялись на всех устройствах, подключи облако: заполни два поля в файле «photos-config.js» — подробности в «КАК-ПОДКЛЮЧИТЬ-ХРАНИЛИЩЕ-ФОТО.md».</p>`;
     return;
   }
   if(!s.signedIn){
@@ -8521,34 +8643,37 @@ function renderSyncBox(){
 }
 function syncMsg(t){const m=$('#syncMsg');if(m)m.textContent=t}
 async function syncAuth(mode){
-  if(!window.SyncEngine) return;
+  const E=window.CloudSync||window.SyncEngine;
+  if(!E) return;
   const em=($('#syncEmail')?.value||'').trim(), pw=$('#syncPass')?.value||'';
   if(!em||em.indexOf('@')<0) return syncMsg('нужна почта вида имя@домен');
   if(pw.length<6) return syncMsg('пароль минимум 6 знаков');
   syncMsg('соединяюсь…');
   try{
-    mode==='up'? await SyncEngine.signUp(em,pw) : await SyncEngine.signIn(em,pw);
+    mode==='up'? await E.signUp(em,pw) : await E.signIn(em,pw);
     renderSyncBox(); render(); toast('синхронизация включена');
   }catch(e){ syncMsg(String(e.message||e)); }
 }
 async function syncOut(){
   if(!confirm('Отключить синхронизацию на этом устройстве? Записи здесь останутся.')) return;
-  await SyncEngine.signOut(); renderSyncBox(); toast('синхронизация отключена');
+  const E=window.CloudSync||window.SyncEngine; if(E) await E.signOut(); renderSyncBox(); toast('синхронизация отключена');
 }
 async function syncRestore(){
-  if(!window.SyncEngine) return;
+  const E=window.CloudSync||window.SyncEngine;
+  if(!E) return;
   if(!confirm('Вернуть записи, которые были на этом устройстве до синхронизации? Они заменят то, что сейчас, и уйдут на сервер.')) return;
   try{
-    await SyncEngine.restoreBackup();
+    await E.restoreBackup();
     render(); renderSyncBox(); toast('прежние записи возвращены');
   }catch(e){ renderSyncBox(); toast(String(e.message||e)); }
 }
 async function syncRun(kind){
-  if(!window.SyncEngine) return;
+  const E=window.CloudSync||window.SyncEngine;
+  if(!E) return;
   if(kind==='up' && !confirm('Отправить записи этого устройства на сервер? Данные с других устройств будут заменены.')) return;
   if(kind==='down' && !confirm('Забрать данные с сервера и заменить ими записи этого устройства?')) return;
   try{
-    const r = kind==='up'? await SyncEngine.upload() : kind==='down'? await SyncEngine.download() : await SyncEngine.syncNow();
+    const r = kind==='up'? await E.upload() : kind==='down'? await E.download() : await E.syncNow();
     renderSyncBox(); render();
     toast(kind==='down'? (r?'забрано с сервера':'на сервере пусто'):'готово');
   }catch(e){ renderSyncBox(); toast(String(e.message||e)); }
