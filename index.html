@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Кабинет Виолетты · день, учёба, тело и планы</title>
+<meta name="description" content="Личный кабинет: день, учёба, тело, финансы и планы. Данные хранятся на устройстве и синхронизируются между ноутбуком и телефоном.">
 <meta name="theme-color" content="#0A1C17">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Кабинет">
@@ -1774,19 +1775,37 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
   </div>
 </div>
 <script>
-/* заставка стартует, когда первый кадр реально отрисован,
-   иначе на телефоне она проигрывается, пока файл ещё грузится */
+/* заставка стартует только когда окно реально на экране.
+   Раньше она запускалась сразу: при холодном запуске с иконки документ
+   успевал отыграть все 7 секунд «за» заставкой запуска приложения,
+   и человек видел сразу кабинет — без заставки. */
 (function(){
   var g = document.getElementById('introGate');
   if (!g) return;
   function nowMs(){ return (window.performance && performance.now) ? performance.now() : Date.now(); }
-  function start(){
-    if (window.__introStart) return;
+
+  window.__introPlay = function(){
+    if (!g || !document.documentElement.contains(g)) return;
+    g.style.display = '';
+    g.classList.remove('run');
+    void g.offsetWidth;                 /* перезапуск анимации с нуля */
     window.__introStart = nowMs();
     g.classList.add('run');
+  };
+
+  function maybeStart(){
+    if (window.__introSeen) return;
+    if (document.visibilityState === 'hidden') return;   /* окно ещё не показано — ждём */
+    if (window.requestAnimationFrame){
+      requestAnimationFrame(function(){ requestAnimationFrame(function(){ window.__introPlay(); }); });
+    }
+    setTimeout(function(){ if (!window.__introStart) window.__introPlay(); }, 700);
   }
-  if (window.requestAnimationFrame){ requestAnimationFrame(function(){ requestAnimationFrame(start); }); }
-  setTimeout(start, 700);
+
+  maybeStart();
+  document.addEventListener('visibilitychange', function(){
+    if (document.visibilityState === 'visible' && !window.__introStart) maybeStart();
+  });
 })();
 </script>
 <div class="village" aria-hidden="true"><svg viewBox="0 0 1600 600" preserveAspectRatio="xMidYMax meet" xmlns="http://www.w3.org/2000/svg" role="presentation"><defs>
@@ -4191,7 +4210,7 @@ const FOLDED={};
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const iso=(d=new Date())=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*60000);return z.toISOString().slice(0,10)};
-const TODAY=iso();
+let TODAY=iso();
 const MONTHS=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
 const MONTHS_N=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
 const DOW=['вс','пн','вт','ср','чт','пт','сб'];
@@ -6084,6 +6103,55 @@ async function migrateGalleryImages(){
     }catch(e){}
   }
   if(n){save();toast('Фото перенесены в хранилище браузера: '+n);render()}
+}
+
+async function photosToCloud(){
+  if(!PhotoStore.on()){ toast('хранилище не подключено'); return; }
+  const items=(S.vision||[]).filter(v=>v&&v.full&&!/^https?:/.test(v.full));
+  if(!items.length){ toast('все фото уже в облаке'); return; }
+  if(!confirm('Перенести '+items.length+' фото в облако?\n\nТогда они откроются на всех устройствах, а место в памяти телефона освободится.')) return;
+  toast('переношу фото в облако…');
+  let n=0, fail=0;
+  for(const it of items){
+    const fid=it.full;
+    try{
+      const blob=await withTimeout(FILES.get(fid),8000,'память не отвечает');
+      if(!blob){ fail++; continue; }
+      const key=photoKey(), tPath=key+'-small.jpg', fPath=key+'.jpg';
+      let thumb=it.img;
+      try{ if(String(thumb).startsWith('data:image')) thumb=await resizeDataURL(thumb,GAL_THUMB,0.62); }catch(e){}
+      await withTimeout(PhotoStore.put(tPath,dataURLtoBlob(thumb)),30000,'нет связи с хранилищем');
+      let big=blob;
+      try{ big=await withTimeout(shrinkBlob(blob,GAL_FULL,0.85),20000,'обработка затянулась'); }catch(e){}
+      await withTimeout(PhotoStore.put(fPath,big),40000,'нет связи с хранилищем');
+      it.img=PhotoStore.publicUrl(tPath);
+      it.full=PhotoStore.publicUrl(fPath);
+      it.remote={t:tPath,f:fPath};
+      FILES.del(fid);
+      n++;
+    }catch(e){ fail++; }
+  }
+  if(n){ try{save()}catch(e){} render(); }
+  toast(n? ('в облако перенесено: '+n+(fail?', не вышло: '+fail:'')) : 'не получилось — проверьте связь');
+}
+
+/* уменьшить уже готовый blob (для переноса локальных фото в облако) */
+function shrinkBlob(blob,max,q){
+  return new Promise((res,rej)=>{
+    const url=URL.createObjectURL(blob);
+    const im=new Image();
+    im.onload=()=>{
+      try{
+        const sc=Math.min(1,max/Math.max(im.width,im.height));
+        const c=document.createElement('canvas');
+        c.width=Math.round(im.width*sc); c.height=Math.round(im.height*sc);
+        c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+        c.toBlob(b=>{ URL.revokeObjectURL(url); b?res(b):rej(new Error('blob')) },'image/jpeg',q||0.85);
+      }catch(e){ URL.revokeObjectURL(url); rej(e) }
+    };
+    im.onerror=(e)=>{ URL.revokeObjectURL(url); rej(e) };
+    im.src=url;
+  });
 }
 
 async function addVisionFiles(files){
@@ -9170,6 +9238,19 @@ renderSyncPill();
 setInterval(renderSyncPill, 30000);
 
 /* ============ рендер ============ */
+/* если кабинет открыт ночью, дата должна смениться сама — иначе
+   утренние задачи запишутся во вчерашний день */
+function dayRollover(){
+  const t=iso();
+  if(t===TODAY) return;
+  TODAY=t;
+  try{ save() }catch(e){}
+  try{ render() }catch(e){}
+  toast('новый день — ' + t.split('-').reverse().slice(0,2).join('.'));
+}
+setInterval(dayRollover, 60000);
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') dayRollover() });
+
 function render(){
   $('#coinTop').textContent=num(S.points);
   if(view==='home'){renderHome();oracleHomeRender();}
@@ -9446,18 +9527,15 @@ function closeOracle(){
   const gate = document.getElementById('introGate');
   if (!gate) return;
   const html = document.documentElement;
-  html.classList.add('intro-lock');
-  let closed = false;
+  let closed = false, hiddenAt = 0;
   const nowMs = function(){ return (window.performance && performance.now) ? performance.now() : Date.now(); };
-  /* если заставка уже успела отыграть (страница грузилась долго) — не блокируем прокрутку */
-  if (window.__introStart && nowMs() - window.__introStart > 7300){
-    if (gate.parentNode) gate.remove();
-    html.classList.remove('intro-lock');
-    return;
-  }
+  function lock(){ html.classList.add('intro-lock'); }
 
   function end(){
-    if (gate.parentNode) gate.remove();
+    window.__introSeen = true;
+    closed = true;
+    gate.classList.remove('run');
+    gate.style.display = 'none';        /* прячем, но не выбрасываем: сможем показать снова */
     html.classList.remove('intro-lock');
   }
   function close(early){
@@ -9472,7 +9550,61 @@ function closeOracle(){
     gate.style.opacity = '0';
     setTimeout(end, 580);
   }
-  gate.addEventListener('animationend', function(e){ if (e.target === gate) close(false); });
+
+  /* считаем кадры, когда заставку реально видно на экране.
+     Если анимация «сгорела» за заставкой запуска или пока вкладка была
+     свёрнута, кадров почти не будет — и мы покажем её заново. */
+  let seenFrames = 0, replays = 0, watching = false;
+  function watch(){
+    if (closed || window.__introSeen){ watching = false; return; }
+    watching = true;
+    try{
+      const st = getComputedStyle(gate);
+      if (document.visibilityState === 'visible' && st.display !== 'none'
+          && parseFloat(st.opacity) > 0.45) seenFrames++;
+    }catch(e){}
+    requestAnimationFrame(watch);
+  }
+  watch();
+
+  /* показать заставку заново, с начала */
+  function replay(){
+    if (!document.documentElement.contains(gate)) return;
+    if (document.visibilityState === 'hidden'){ window.__introPending = true; return; }
+    window.__introPending = false;
+    closed = false;
+    seenFrames = 0;
+    window.__introSeen = false;
+    if (!watching) watch();          /* сторож кадров должен работать снова */
+    gate.style.animation = '';
+    gate.style.transition = '';
+    gate.style.opacity = '';
+    gate.style.display = '';
+    gate.classList.remove('run');
+    lock();
+    if (window.__introPlay){ window.__introPlay(); }
+    else { void gate.offsetWidth; window.__introStart = nowMs(); gate.classList.add('run'); }
+  }
+  window.__introReplay = replay;
+
+  /* Если заставка отыграла, пока окно ещё не показывали (заставка запуска
+     приложения, долгая загрузка с холодного кеша) — раньше её просто
+     выбрасывали, и человек видел сразу кабинет. Теперь показываем её снова. */
+  if (!window.__introSeen && (!window.__introStart || nowMs() - window.__introStart > 7300)){
+    replay();
+  } else {
+    lock();
+  }
+  gate.addEventListener('animationend', function(e){
+    if (e.target !== gate) return;
+    /* анимация закончилась, но её почти не было видно — показываем ещё раз */
+    if (seenFrames < 12 && !window.__introSeen && replays < 3 && !window.__introPending){
+      replays++;
+      replay();
+      return;
+    }
+    close(false);
+  });
   gate.addEventListener('click', function(){ close(true); });
   gate.addEventListener('touchend', function(){ close(true); }, {passive:true});
   document.addEventListener('keydown', function(e){
@@ -9482,6 +9614,19 @@ function closeOracle(){
     }
   });
   window.__introSkip = function(){ close(true); };
+
+  /* вернулись в приложение спустя долгое время — как при новом входе */
+  document.addEventListener('visibilitychange', function(){
+    if (document.visibilityState === 'hidden'){ hiddenAt = Date.now(); return; }
+    if (window.__introPending){ replay(); return; }
+    if (hiddenAt && Date.now() - hiddenAt > 45*60*1000){ hiddenAt = 0; replay(); }
+  });
+
+  /* страница восстановлена из памяти браузера: новые скрипты не запускались,
+     значит заставки не было — показываем */
+  window.addEventListener('pageshow', function(e){
+    if (e.persisted && !gate.classList.contains('run')) replay();
+  });
 })();
 
 /* ============ инициализация ============ */
