@@ -1691,6 +1691,10 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
   .cr-row:hover,.wp-day:hover,.mind-row:hover{transform:none}
 }
 </style>
+<style>
+/* метка рабочего дня в календаре */
+.mcell .ev.work{background:linear-gradient(180deg,var(--gold-strong),var(--gold));color:#20150C;border-left-color:var(--gold-strong);font-weight:800;letter-spacing:.02em}
+</style>
 </head>
 <body>
 <div class="intro-gate" id="introGate" role="dialog" aria-modal="true" aria-label="приветствие">
@@ -3405,7 +3409,7 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
       <div><div class="eyebrow">день месяца</div><h3 id="dayTitle" style="font-size:21px">—</h3></div>
       <button class="icon-btn" onclick="closeModal('dayModal')">✕</button>
     </div>
-    <div id="dayTasks" style="margin-top:14px"></div>
+    <div id="dayTasks" style="margin-top:14px"></div> <div class="row" style="margin-top:12px;gap:6px"> <button class="btn ghost small" id="workDayBtn" onclick="toggleWorkDay(dayOpen)" title="проставить все дела рабочего дня">◻ рабочий день</button> <button class="btn ghost small" onclick="saveWorkTpl()" title="запомнить дела этого дня как шаблон">⤓ в шаблон</button> </div>
     <div class="row" style="margin-top:14px;gap:6px">
       <input type="time" id="dayTime" value="10:00" style="width:104px;flex:0 0 auto">
       <input type="text" id="dayNew" placeholder="Что сделать в этот день" onkeydown="if(event.key==='Enter')dayAdd()">
@@ -4165,7 +4169,9 @@ function seed(){
     notes:[],
     books:[],
     ex:{},
-    meta:{created:TODAY}
+    meta:{created:TODAY},
+    workTpl:null,
+    workDays:{}
   };
 }
 
@@ -7799,7 +7805,7 @@ function renderMonth(){
     const ts=tasksOn(c.ds), shown=ts.slice(0,3);
     html+=`<div class="mcell ${c.other?'other':''} ${c.ds===TODAY?'today':''}" onclick="openDay('${c.ds}')">
       <div class="d"><span>${c.d}</span><span class="add">+</span></div>
-      ${shown.map(t=>`<span class="ev ${t.done?'done':''}">${esc(t.text)}</span>`).join('')}
+      ${isWorkDay(c.ds)?'<span class="ev work">работа</span>':''} ${shown.map(t=>`<span class="ev ${t.done?'done':''}">${esc(t.text)}</span>`).join('')}
       ${ts.length>3?`<span class="more">+${ts.length-3}</span>`:''}
     </div>`;
   });
@@ -7885,9 +7891,26 @@ function openDay(ds){
   renderDayModal(); openModal('dayModal');
   setTimeout(()=>{const el=$('#dayNew');if(el)el.focus()},80);
 }
+function isWorkDay(ds){ return !!(S.workDays&&S.workDays[ds]) }
+function toggleWorkDay(ds){ ds=ds||dayOpen; if(!ds)return; S.workDays=S.workDays||{};
+  if(isWorkDay(ds)){ S.tasks=S.tasks.filter(function(t){return !(t.date===ds&&t.tpl)}); delete S.workDays[ds];
+    save(); renderDayModal(); renderMonth(); if(view==='week')renderWeekPlan(); toast('рабочий день снят'); return; }
+  getWorkTpl().forEach(function(x){ S.tasks.push({id:uid(),text:x.text,time:x.time,block:blockForTime(x.time),date:ds,done:false,paid:false,section:'Дело',tpl:true}); });
+  S.workDays[ds]=true; save(); renderDayModal(); renderMonth(); if(view==='week')renderWeekPlan();
+  toast('рабочий день: '+getWorkTpl().length+' дел');
+}
+function saveWorkTpl(){ if(!dayOpen){toast('сначала открой день');return}
+  const list=tasksOn(dayOpen).slice().sort(function(a,b){return String(a.time).localeCompare(String(b.time))});
+  if(!list.length){toast('в этом дне нет дел');return}
+  S.workTpl=list.map(function(t){return {time:t.time,text:t.text}}); save();
+  toast('шаблон сохранён: '+S.workTpl.length+' дел');
+}
+function workTplDefault(){return [{time:'06:20',text:'подъём'},{time:'07:00',text:'работа'},{time:'14:00',text:'обед, ресурс'},{time:'15:00',text:'работа'},{time:'18:30',text:'отдых'},{time:'19:00',text:'подготовка ко сну'},{time:'21:00',text:'спать'}]}
+function getWorkTpl(){ if(!Array.isArray(S.workTpl)||!S.workTpl.length) S.workTpl=workTplDefault(); return S.workTpl }
 function renderDayModal(){
   if(!dayOpen)return;
   const ts=tasksOn(dayOpen);
+  const wb=$('#workDayBtn'); if(wb){const on=isWorkDay(dayOpen); wb.textContent=(on?'✓ ':'◻ ')+'рабочий день'; wb.style.color=on?'var(--gold-strong)':'';}
   $('#dayTasks').innerHTML=ts.length?ts.map(t=>`
     <div class="item ${t.done?'done':''}">
       <button class="chk ${t.done?'on':''}" onclick="toggleTask('${t.id}');renderDayModal();renderMonth()"></button>
