@@ -9453,6 +9453,46 @@ go('home');
 renderWord(); renderCard(); renderWodStudy();
 applyAllFolds();
 save();
+/* ---------- установка как приложение и работа без интернета ---------- */
+(function(){
+  if(!('serviceWorker' in navigator)) return;
+  if(location.protocol!=='https:' && location.hostname!=='localhost' && location.hostname!=='127.0.0.1') return;
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('./service-worker.js', {scope:'./'}).then(function(reg){
+      reg.addEventListener('updatefound', function(){
+        const w=reg.installing; if(!w) return;
+        w.addEventListener('statechange', function(){
+          if(w.state==='installed' && navigator.serviceWorker.controller){
+            w.postMessage('SKIP_WAITING');
+            toast('кабинет обновлён — откроется само при перезапуске');
+          }
+        });
+      });
+    }).catch(function(){});
+  });
+})();
+</script>
+
+<script>
+/* ---------- офлайн-режим: регистрация service worker ---------- */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('service-worker.js', { scope: './' })
+      .then(function (r) {
+        // если нашлась новая версия — тихо активируем
+        r.addEventListener('updatefound', function () {
+          var w = r.installing;
+          if (!w) return;
+          w.addEventListener('statechange', function () {
+            if (w.state === 'installed' && navigator.serviceWorker.controller) {
+              try { w.postMessage('skip-waiting'); } catch (e) {}
+            }
+          });
+        });
+      })
+      .catch(function () { /* офлайн не обязателен: кабинет работает и так */ });
+  });
+}
 </script>
 </body>
 </html>

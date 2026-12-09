@@ -1,11 +1,10 @@
 {
   "name": "Кабинет · виджет",
   "short_name": "Виджет",
-  "description": "Дела, лимит на день и фраза дня",
   "start_url": "./widget.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#0A1C17",
   "theme_color": "#0A1C17",
   "lang": "ru",
