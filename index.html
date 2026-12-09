@@ -1695,6 +1695,34 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
 /* метка рабочего дня в календаре */
 .mcell .ev.work{background:linear-gradient(180deg,var(--gold-strong),var(--gold));color:#20150C;border-left-color:var(--gold-strong);font-weight:800;letter-spacing:.02em}
 </style>
+<style>
+/* ---------- операции по месяцам ---------- */
+.ops-mhead{display:flex;align-items:center;gap:8px;padding:9px 10px;margin-top:6px;border-radius:11px;
+  background:var(--surface-2);border:1px solid var(--line);cursor:pointer;user-select:none;transition:.15s}
+.ops-mhead:hover{background:var(--surface-3)}
+.ops-mhead.shut{opacity:.82}
+.ops-mhead b{font-size:12.5px;font-weight:800;letter-spacing:.01em;color:var(--text)}
+.ops-arrow{font-size:10px;color:var(--gold);width:10px;flex:0 0 auto;text-align:center}
+.ops-mcount{font-size:9.5px;font-weight:800;color:var(--muted);background:var(--surface-3);
+  border-radius:20px;padding:2px 7px;flex:0 0 auto}
+.ops-msum{margin-left:auto;display:flex;gap:9px;font-size:10.5px;font-weight:800;flex:0 0 auto}
+.ops-msum .in{color:var(--gold-strong);font-style:normal}
+.ops-msum .out{color:var(--red-soft);font-style:normal}
+.ops-mbody{padding:2px 0 4px 8px;border-left:1.5px solid var(--line);margin-left:11px;margin-top:4px}
+.ops-tools{display:flex;align-items:center;gap:7px;justify-content:center;margin-top:12px;padding-top:9px;
+  border-top:1px solid var(--line)}
+.ops-tools .lnk{background:none;border:0;padding:0;cursor:pointer;font:inherit;font-size:10.5px;
+  font-weight:700;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.ops-tools .lnk:hover{color:var(--gold-strong)}
+.ops-tools .dot{color:var(--line);font-size:11px}
+#moveList{max-height:460px!important}
+
+/* ---------- сегодня в календаре (была невидимая рамка) ---------- */
+.mcell.today{box-shadow:inset 0 0 0 2px var(--gold)!important;background:rgba(230,185,129,.09)!important}
+.mcell.today .d span:first-child{background:var(--gold);color:#20150C;border-radius:50%;
+  width:19px;height:19px;display:inline-flex;align-items:center;justify-content:center;
+  font-weight:800;margin-left:-3px}
+</style>
 </head>
 <body>
 <div class="intro-gate" id="introGate" role="dialog" aria-modal="true" aria-label="приветствие">
@@ -4171,6 +4199,7 @@ function seed(){
     ex:{},
     meta:{created:TODAY},
     workTpl:null,
+    opsClosed:null,
     workDays:{}
   };
 }
@@ -8484,6 +8513,46 @@ function delWorkout(id){
 function toggleWorkout(id){const x=S.workouts.find(w=>w.id===id);if(!x)return;x.done=!x.done;save();renderHealth()}
 
 /* ============ финансы ============ */
+
+/* ---------- операции: группировка по месяцам ---------- */
+function opsKey(d){ return String(d||'').slice(0,7) }
+function opsName(k){ const a=k.split('-').map(Number); return (MONTHS_N[a[1]-1]||'')+' '+a[0] }
+function curOpsKey(){ const n=new Date(); return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0') }
+function opsClosedDefault(k){ return k!==curOpsKey() }
+function opsIsClosed(k){ S.opsClosed=S.opsClosed||{}; return (k in S.opsClosed)?!!S.opsClosed[k]:opsClosedDefault(k) }
+function toggleOpsMonth(k){ S.opsClosed=S.opsClosed||{}; S.opsClosed[k]=!opsIsClosed(k); save(); renderOps(); }
+function opsOpenAll(open){ S.opsClosed={}; (S.moves||[]).forEach(function(m){ S.opsClosed[opsKey(m.date)]=!open }); save(); renderOps() }
+function opsRow(m){
+  return '<div class="item">'
+    +'<span style="font-size:15px">'+(m.type==='in'?'\u2b06\ufe0f':'\u2b07\ufe0f')+'</span>'
+    +'<div class="t"><b>'+esc(m.title)+'</b><span>'+m.date.slice(8)+'.'+m.date.slice(5,7)+'</span></div>'
+    +'<b style="color:'+(m.type==='in'?'var(--gold-strong)':'var(--red-soft)')+'">'
+    +(m.type==='in'?'+':'\u2212')+num(m.amount)+' \u20bd</b>'
+    +'<button class="icon-btn" onclick="delMove(\''+m.id+'\')">\u2715</button></div>'
+}
+function renderOps(){
+  const box=$('#moveList'); if(!box) return;
+  const all=(S.moves||[]).slice().sort(function(a,b){return String(b.date).localeCompare(String(a.date))});
+  if(!all.length){ box.innerHTML='<p class="small muted">\u041f\u043e\u043a\u0430 \u043d\u0435\u0442 \u043e\u043f\u0435\u0440\u0430\u0446\u0438\u0439.</p>'; return }
+  const keys=[...new Set(all.map(function(m){return opsKey(m.date)}))].sort().reverse();
+  let html='';
+  keys.forEach(function(k){
+    const list=all.filter(function(m){return opsKey(m.date)===k});
+    const inc=list.filter(function(m){return m.type==='in'}).reduce(function(a,m){return a+Number(m.amount||0)},0);
+    const out=list.filter(function(m){return m.type==='out'}).reduce(function(a,m){return a+Number(m.amount||0)},0);
+    const shut=opsIsClosed(k);
+    html+='<div class="ops-mhead'+(shut?' shut':'')+'" onclick="toggleOpsMonth(\''+k+'\')" role="button" tabindex="0">'
+      +'<span class="ops-arrow">'+(shut?'\u25b8':'\u25be')+'</span>'
+      +'<b>'+(k===curOpsKey()?'\u042d\u0442\u043e\u0442 \u043c\u0435\u0441\u044f\u0446 \u00b7 ':'')+opsName(k)+'</b>'
+      +'<span class="ops-mcount">'+list.length+'</span>'
+      +'<span class="ops-msum"><i class="in">+'+num(inc)+'</i><i class="out">\u2212'+num(out)+'</i></span>'
+      +'</div>';
+    if(!shut) html+='<div class="ops-mbody">'+list.map(opsRow).join('')+'</div>';
+  });
+  html+='<div class="ops-tools"><button class="lnk" onclick="opsOpenAll(true)">\u0440\u0430\u0437\u0432\u0435\u0440\u043d\u0443\u0442\u044c \u0432\u0441\u0451</button>'
+    +'<span class="dot">\u00b7</span><button class="lnk" onclick="opsOpenAll(false)">\u0441\u0432\u0435\u0440\u043d\u0443\u0442\u044c \u0432\u0441\u0451</button></div>';
+  box.innerHTML=html;
+}
 function renderMoney(){
   const now=new Date(), pre=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
   $('#moneyMonth').textContent=`${MONTHS_N[now.getMonth()]} ${now.getFullYear()}`;
@@ -8515,13 +8584,7 @@ function renderMoney(){
     lp.textContent=!S.limit?'не задан':(spentToday>S.limit?'перерасход':'в лимите');
     lp.className='pill xs '+(S.limit?(spentToday>S.limit?'gold':'lime'):'');
   }
-  $('#moveList').innerHTML=S.moves.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(m=>`
-    <div class="item">
-      <span style="font-size:15px">${m.type==='in'?'⬆️':'⬇️'}</span>
-      <div class="t"><b>${esc(m.title)}</b><span>${m.date.slice(8)}.${m.date.slice(5,7)}</span></div>
-      <b style="color:${m.type==='in'?'var(--gold-strong)':'var(--red-soft)'}">${m.type==='in'?'+':'−'}${num(m.amount)} ₽</b>
-      <button class="icon-btn" onclick="delMove('${m.id}')">✕</button>
-    </div>`).join('')||'<p class="small muted">Пока нет операций.</p>';
+  renderOps();
   const bc=$('#buyCount');
   if(bc)bc.textContent=`${S.buys.filter(b=>b.done).length}/${S.buys.length}`;
   $('#buyList').innerHTML=S.buys.map(b=>`
