@@ -21,4 +21,12 @@
    пускают никого, кроме владельца аккаунта.
    ========================================================================== */
 
-window.FIREBASE_CONFIG = null;
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCyZsQfWT2A9k59l14b8SkHwqpXdzeZmkQ",
+  authDomain: "kabinet-bcd01.firebaseapp.com",
+  projectId: "kabinet-bcd01",
+  storageBucket: "kabinet-bcd01.firebasestorage.app",
+  messagingSenderId: "428822859287",
+  appId: "1:428822859287:web:8bc6d016372f1d8b9e5652",
+  measurementId: "G-Q7LH4ZFBTG"
+};
