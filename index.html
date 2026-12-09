@@ -1799,6 +1799,43 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
 .weeknav .now:hover{color:var(--gold-strong)}
 .weeknav .now[hidden]{display:none}
 </style>
+<style>
+/* ---------- полоса выбора месяца в финансах ---------- */
+.period{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  margin:22px 0 16px;padding:8px 8px 8px 16px;
+  background:var(--surface-3);border:1px solid rgba(240,232,214,.08);border-radius:18px;
+}
+.period-side{display:flex;align-items:center;gap:10px;min-width:0}
+.period-lbl{font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);
+  white-space:nowrap}
+.period-nav{display:flex;align-items:center;gap:6px;margin-left:auto}
+.period-nav b{font-size:14px;font-weight:600;letter-spacing:-.01em;width:104px;text-align:center;
+  white-space:nowrap}
+.p-arrow{
+  width:32px;height:32px;flex:0 0 auto;border-radius:50%;padding:0;
+  display:flex;align-items:center;justify-content:center;
+  border:1px solid rgba(230,185,129,.24);background:transparent;
+  color:var(--ink-soft);font-size:16px;line-height:1;cursor:pointer;transition:.15s;
+}
+.p-arrow:hover{background:rgba(230,185,129,.16);border-color:rgba(230,185,129,.55);color:var(--gold-strong)}
+.p-arrow:active{transform:scale(.94)}
+.p-now{
+  padding:5px 11px;border-radius:999px;cursor:pointer;
+  border:1px solid rgba(230,185,129,.28);background:transparent;
+  color:var(--gold-strong);font:inherit;font-size:11.5px;font-weight:600;white-space:nowrap;transition:.15s;
+}
+.p-now:hover{background:rgba(230,185,129,.14);border-color:rgba(230,185,129,.55)}
+.p-now[hidden]{display:none}
+@media(max-width:560px){
+  .period{padding:7px 10px;gap:8px;justify-content:space-between}
+  .period-lbl{display:none}
+  .period-side{gap:0}
+  .period-nav{margin-left:auto}
+  .p-now{padding:5px 9px;font-size:11px}
+  .period-nav b{width:96px;font-size:13.5px}
+}
+</style>
 </head>
 <body>
 <div class="intro-gate" id="introGate" role="dialog" aria-modal="true" aria-label="приветствие">
@@ -3204,12 +3241,18 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
         <span class="badge">💳 Деньги</span>
         <h1>Финансы</h1>
         <p class="lead">Доход, расход, копилка на мечту и лимит на день.</p>
-        <div class="hero-stats weeknav" style="padding:0;margin:0;min-height:0">
-          <button class="navbtn" onclick="moneyShift(-1)" aria-label="предыдущий месяц" title="предыдущий месяц">‹</button>
-          <span class="pill lime" id="moneyMonth">—</span>
-          <button class="navbtn" onclick="moneyShift(1)" aria-label="следующий месяц" title="следующий месяц">›</button>
-          <button class="now" id="moneyNow" onclick="moneyToNow()" hidden style="color:rgba(240,232,214,.6)">этот месяц</button>
-        </div>
+      </div>
+    </div>
+
+    <div class="period">
+      <div class="period-side">
+        <span class="period-lbl">период</span>
+        <button class="p-now" id="moneyNow" onclick="moneyToNow()" hidden>↩ к текущему</button>
+      </div>
+      <div class="period-nav">
+        <button class="p-arrow" onclick="moneyShift(-1)" aria-label="предыдущий месяц" title="предыдущий месяц">‹</button>
+        <b id="moneyMonth">—</b>
+        <button class="p-arrow" onclick="moneyShift(1)" aria-label="следующий месяц" title="следующий месяц">›</button>
       </div>
     </div>
 
@@ -8827,19 +8870,32 @@ function renderOps(){
   const mk=moneyKey();
   const list=(S.moves||[]).filter(function(m){return opsKey(m.date)===mk})
     .sort(function(a,b){return String(b.date).localeCompare(String(a.date))});
-  if(!list.length){
-    box.innerHTML='<p class="small muted">За '+opsName(mk)+' операций пока нет.</p>';
-    return;
-  }
+
   const inc=list.filter(function(m){return m.type==='in'}).reduce(function(a,m){return a+Number(m.amount||0)},0);
   const out=list.filter(function(m){return m.type==='out'}).reduce(function(a,m){return a+Number(m.amount||0)},0);
-  /* в одном месяце аккордеон не нужен: показываем месяц и суммы сразу */
-  box.innerHTML='<div class="ops-mhead" style="cursor:default">'
-    +'<b>'+(mk===curOpsKey()?'Этот месяц \u00b7 ':'')+opsName(mk)+'</b>'
+
+  if(!list.length){
+    box.innerHTML='<p class="small muted">За '+opsName(mk)+' операций пока нет — добавь первую.</p>';
+    return;
+  }
+
+  /* месяц листается стрелками сверху, а внутри него список можно свернуть */
+  const shut=opsIsClosed(mk);
+  let html='<div class="ops-mhead'+(shut?' shut':'')+'" onclick="toggleOpsMonth(\''+mk+'\')"'
+    +' role="button" tabindex="0" aria-expanded="'+(!shut)+'"'
+    +' onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleOpsMonth(\''+mk+'\')}">'
+    +'<span class="ops-arrow">'+(shut?'\u25b8':'\u25be')+'</span>'
+    +'<b>'+(mk===curOpsKey()?'\u042d\u0442\u043e\u0442 \u043c\u0435\u0441\u044f\u0446 \u00b7 ':'')+opsName(mk)+'</b>'
     +'<span class="ops-mcount">'+list.length+'</span>'
     +'<span class="ops-msum"><i class="in">+'+num(inc)+'</i><i class="out">\u2212'+num(out)+'</i></span>'
-    +'</div>'
-    +'<div class="ops-mbody">'+list.map(opsRow).join('')+'</div>';
+    +'</div>';
+  if(!shut) html+='<div class="ops-mbody">'+list.map(opsRow).join('')+'</div>';
+
+  /* вернуть привычные кнопки на месте */
+  html+='<div class="ops-tools"><button class="lnk" onclick="opsOpenAll(true)">\u0440\u0430\u0437\u0432\u0435\u0440\u043d\u0443\u0442\u044c \u0432\u0441\u0451</button>'
+    +'<span class="dot">\u00b7</span><button class="lnk" onclick="opsOpenAll(false)">\u0441\u0432\u0435\u0440\u043d\u0443\u0442\u044c \u0432\u0441\u0451</button></div>';
+
+  box.innerHTML=html;
 }
 function renderMoney(){
   const pre=moneyKey();

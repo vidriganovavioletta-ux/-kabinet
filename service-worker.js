@@ -10,7 +10,7 @@
      иначе синхронизация получит устаревший ответ.
    ========================================================================== */
 
-const VERSION = 'vi-cabinet-v1';
+const VERSION = 'vi-cabinet-v6';   /* поднята, чтобы телефоны сбросили старый кэш и взяли новые файлы */
 const CORE = `vi-core-${VERSION}`;
 const RUNTIME = `vi-run-${VERSION}`;
 
@@ -117,7 +117,27 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  /* свой сайт: отдаём из кеша, в фоне обновляем */
+  /* страницы: сначала сеть, кеш — только если сети нет.
+     Раньше HTML отдавался из кеша, поэтому после заливки новой версии
+     первый заход показывал старую страницу и требовал второго обновления. */
+  if (req.mode === 'navigate') {
+    e.respondWith((async () => {
+      const cache = await caches.open(RUNTIME);
+      try {
+        const res = await fetch(req);
+        if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
+        return res;
+      } catch (_) {
+        const hit = await cache.match(req);
+        if (hit) return hit;
+        const core = await caches.open(CORE);
+        return (await core.match(req)) || (await core.match('./index.html')) || Response.error();
+      }
+    })());
+    return;
+  }
+
+  /* остальной свой сайт: отдаём из кеша, в фоне обновляем */
   if (url.origin === self.location.origin) {
     e.respondWith((async () => {
       const cache = await caches.open(RUNTIME);
