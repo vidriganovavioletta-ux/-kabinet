@@ -9025,7 +9025,7 @@ function openData(){
 }
 
 /* ============ синхронизация: панель ============ */
-const SYNC_COPY={off:'только это устройство',idle:'не подключено',connecting:'соединяюсь…',on:'включена',error:'ошибка'};
+const SYNC_COPY={off:'только это устройство',idle:'ожидание первой сверки',connecting:'соединяюсь…',on:'включена',error:'ошибка'};
 function syncEngine(){const c=window.CloudSync,s=window.SyncEngine;if(c&&c.info&&c.info().configured)return c;if(s&&s.info&&s.info().configured)return s;return s||c||null}function syncState(){const e=syncEngine();if(e&&e.info)return e.info();return {configured:false,status:'off'}}
 function syncClock(ts){
   if(!ts) return 'ещё не было';
@@ -9125,6 +9125,10 @@ window.syncApplyRaw=function(raw){
     if(!data||typeof data!=='object') return;
     const keep=data._ts||0;
     S=Object.assign(seed(),data);
+    /* данные могли прийти от прежней версии кабинета — подставляем пустые
+       коллекции, иначе раздел с фото падает и страница белеет */
+    if(!Array.isArray(S.vision)) S.vision=[];
+    if(!Array.isArray(S.quotes)) S.quotes=[];
     try{const o=Object.assign({},S);delete o._ts;save._h=JSON.stringify(o)}catch(e){}
     window.__syncQuiet=true;
     try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
@@ -9150,6 +9154,7 @@ function renderSyncPill(){
   else if(s.status==='connecting'){ text='соединяюсь'; cls='warn'; }
   else if(!s.signedIn){ text='не подключено'; cls=''; }
   else if(s.status==='on'){ text=esc(syncClock(s.lastSync)); cls='ok'; }
+  else if(s.lastSync){ text=esc(syncClock(s.lastSync)); cls=''; }  /* помним прошлую сверку */
   else { text='ждёт'; cls='warn'; }
   if(cls) el.classList.add(cls);
   if(t) t.textContent=text;
@@ -9157,7 +9162,10 @@ function renderSyncPill(){
            : ('синхронизация: '+(SYNC_COPY[s.status]||'?')+' \u00b7 последняя: '+syncClock(s.lastSync));
 }
 
-if(window.SyncEngine) SyncEngine.subscribe(()=>{ renderSyncPill(); if($('#dataModal')&&$('#dataModal').classList.contains('open')) renderSyncBox() });
+[window.CloudSync, window.SyncEngine].forEach(function(E){
+  if(!E || typeof E.subscribe!=='function') return;
+  try{ E.subscribe(()=>{ renderSyncPill(); if($('#dataModal')&&$('#dataModal').classList.contains('open')) renderSyncBox() }); }catch(e){}
+});
 renderSyncPill();
 setInterval(renderSyncPill, 30000);
 

@@ -18,6 +18,7 @@
   var KEY  = ON ? cfg.key : '';
   var SES  = 'vi_cloud_session';
   var MARK = 'vi_cloud_marker';
+  var LAST = 'vi_cloud_last';
   var BACK = 'vi_cloud_backup';
 
   var ses = null, status = ON ? 'idle' : 'off', err = '';
@@ -25,6 +26,16 @@
   var subs = [];
 
   function now(){ return Date.now(); }
+
+  /* время последней удачной сверки переживает перезагрузку страницы:
+     иначе после каждого обновления кружок снова пишет «ещё не было» */
+  function markSynced(){
+    lastSync = now();
+    try{ localStorage.setItem(LAST, String(lastSync)); }catch(e){}
+  }
+  function loadLast(){
+    try{ var v = Number(localStorage.getItem(LAST) || 0); if(v > 0) lastSync = v; }catch(e){}
+  }
   function emit(){ subs.forEach(function(f){ try{ f(info()); }catch(e){} }); }
   function setStatus(s,e){ status=s; err=e||''; emit(); }
 
@@ -53,6 +64,7 @@
       var d = JSON.parse(localStorage.getItem(SES) || 'null');
       if(d && d.access_token) ses = d;
     }catch(e){ ses = null; }
+    loadLast();
     if(ses) setStatus('idle');
   }
   function saveSes(){
@@ -180,19 +192,24 @@
       });
     }).then(function(r){
       if(!r.ok) throw new Error(authError(r.body));
-      lastSync = now(); setMarker(ts); setStatus('on');
+      markSynced(); setMarker(ts); setStatus('on');
       return true;
     });
   }
 
   function pull(){
     if(!ses) return Promise.resolve(false);
+    /* приложение ещё не готово принимать данные — подождём следующего круга */
+    if(typeof window.syncApplyRaw !== 'function') return Promise.resolve(false);
     var uid = jwtSub(ses.access_token);
     return freshToken().then(function(s){
       return api('/rest/v1/cabinets?select=state,ts,device&user_id=eq.' + encodeURIComponent(uid),
                  { headers: authHeaders(s) });
     }).then(function(r){
       if(!r.ok) throw new Error(authError(r.body));
+      /* сервер ответил — значит сверка состоялась, даже если применять нечего */
+      markSynced();
+      if(status !== 'connecting') setStatus('on');
       var row = (r.body && r.body[0]) || null;
       if(!row || !row.state) return false;
       var remoteTs = Number(row.ts || 0);
@@ -209,7 +226,7 @@
     try{
       backupLocal();
       window.syncApplyRaw(raw);
-      lastSync = now(); setStatus('on');
+      markSynced(); setStatus('on');
       setMarker(ts || now());
       return true;
     } finally {
@@ -262,6 +279,13 @@
     return pull().catch(function(){ return false; });
   }
 
+  /* телефон держит страницу в фоне — при возврате сверяемся, не дожидаясь таймера */
+  function failQuiet(e){ setStatus('error', String((e && e.message) || e)); }
+
+  function onVisiblePull(){
+    if(document.visibilityState === 'visible' && ses) pull().catch(failQuiet);
+  }
+
   function startPolling(){
     if(!ses) return;
     if(pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
@@ -269,13 +293,18 @@
     pollTimer = setInterval(function(){
       if(!ses) return;
       if(document.hidden) return;
-      pull().catch(function(){});
+      pull().catch(failQuiet);
     }, 30000);
+    document.removeEventListener('visibilitychange', onVisiblePull);
+    document.addEventListener('visibilitychange', onVisiblePull);
   }
 
   /* ---------- общее ---------- */
   load();
-  if(ses) startPolling();
+  if(ses){
+    /* не ждём полминуты до первого круга: сверяемся, как только приложение готово */
+    setTimeout(function(){ if(!ses) return; startPolling(); pull().catch(failQuiet); }, 1500);
+  }
 
   function noteDirty(){
     if(!ON || !ses) return;
