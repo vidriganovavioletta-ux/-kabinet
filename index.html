@@ -4126,6 +4126,9 @@ function addDays(n,base=new Date()){const d=new Date(base);d.setDate(d.getDate()
 function dObj(isoStr){const [y,m,d]=isoStr.split('-').map(Number);return new Date(y,m-1,d)}
 
 let S=load();
+(function fixBlocks(){try{ if(!S||!S.tasks) return; let n=0;
+  S.tasks.forEach(function(t){const want=blockForTime(t.time); if(t.block!==want){t.block=want;n++;}});
+  if(n) save(); }catch(e){}})();
 (function(){try{const o=Object.assign({},S);delete o._ts;save._h=JSON.stringify(o)}catch(e){}})();
 
 function seed(){
@@ -4741,9 +4744,10 @@ function toggleMainDone(){
   save(); renderHome();
   if(st.mainDone) toast('Главное дело отмечено');
 }
+function blockForTime(tm){const p=String(tm||'').split(':');const h=parseInt(p[0],10)||0,m=parseInt(p[1],10)||0;const tot=h*60+m;return tot<720?'morning':tot<1020?'day':'evening'}
 function setTaskTime(id,v){
   const t=S.tasks.find(x=>x.id===id); if(!t)return;
-  t.time=v||t.time; save();
+  t.time=v||t.time; t.block=blockForTime(t.time); save();
   if(view==='week')renderWeekPlan();
   if(view==='home')renderPlan();
 }
@@ -4776,7 +4780,7 @@ function showQuickTask(){
 function addTask(){
   const inp=$('#newTask'), v=inp.value.trim(); if(!v)return;
   const time=$('#newTime').value||'09:00';
-  const block=time<'12:00'?'morning':time<'18:00'?'day':'evening';
+  const block=blockForTime(time);
   S.tasks.push({id:uid(),text:v,time,block,date:TODAY,done:false,paid:false,section:'Дело'});
   inp.value=''; save(); renderHome(); toast('Задача добавлена');
 }
@@ -4794,7 +4798,7 @@ function shiftTask(id,min){
   const [h,m]=t.time.split(':').map(Number);
   const total=(h*60+m+min+1440)%1440;
   t.time=`${String(Math.floor(total/60)).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`;
-  t.block=total<720?'morning':total<1080?'day':'evening';
+  t.block=total<720?'morning':total<1020?'day':'evening';
   save();renderHome();toast('Сдвинуто на 15 минут');
 }
 function moveTask(id){
@@ -6333,7 +6337,7 @@ function wpAddTask(ds,el){
   ds=ds||TODAY;
   const ti=el&&el.previousElementSibling;
   const time=(ti&&ti.value)||'10:00';
-  S.tasks.push({id:uid(),text:v,time:time,block:'day',date:ds,done:false,paid:false,section:'Дело'});
+  S.tasks.push({id:uid(),text:v,time:time,block:blockForTime(time),date:ds,done:false,paid:false,section:'Дело'});
   if(el)el.value='';
   save(); renderWeekPlan(); if(view==='home')renderPlan();
 }
@@ -7696,7 +7700,7 @@ function toggleGoal(type,id){
 function delGoal(type,id){S.goals[type]=S.goals[type].filter(x=>x.id!==id);save();renderWeek()}
 function addTaskOn(ds){
   const v=prompt('Задача на '+ds); if(!v)return;
-  S.tasks.push({id:uid(),text:v,time:'10:00',block:'day',date:ds,done:false,paid:false,section:'Дело'});
+  S.tasks.push({id:uid(),text:v,time:'10:00',block:blockForTime('10:00'),date:ds,done:false,paid:false,section:'Дело'});
   save();renderWeek();
 }
 function carryOver(){
@@ -7896,7 +7900,7 @@ function renderDayModal(){
 function dayAdd(){
   const el=$('#dayNew'), v=el.value.trim(); if(!v)return;
   const time=$('#dayTime').value||'10:00';
-  const block=time<'12:00'?'morning':time<'18:00'?'day':'evening';
+  const block=blockForTime(time);
   S.tasks.push({id:uid(),text:v,time,block,date:dayOpen,done:false,paid:false,section:'Дело'});
   el.value=''; save(); renderDayModal(); renderMonth();
 }
@@ -7908,7 +7912,7 @@ function editDayTask(id){
   if(tm&&/^\d{1,2}:\d{2}$/.test(tm.trim())){
     t.time=tm.trim().padStart(5,'0');
     const [h,m]=t.time.split(':').map(Number); const tot=h*60+m;
-    t.block=tot<720?'morning':tot<1080?'day':'evening';
+    t.block=tot<720?'morning':tot<1020?'day':'evening';
   }
   save(); renderDayModal(); renderMonth(); renderHome();
 }
