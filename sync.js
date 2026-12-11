@@ -259,14 +259,30 @@
     });
   }
 
+  /* сколько записей на этом устройстве. null — посчитать не смогли,
+     тогда ведём себя как раньше и ничего не блокируем */
+  function localRecords() {
+    try {
+      if (typeof window.syncCount === 'function') {
+        var raw = window.syncGetRaw ? window.syncGetRaw() : '';
+        return window.syncCount(JSON.parse(raw || '{}'));
+      }
+    } catch (e) {}
+    return null;
+  }
+
   function reconcile(silent) {
     if (!ses) return Promise.resolve();
     return pull().then(function (remote) {
       var localTs = window.syncLocalTs() || 0;
       var mark = markerFor(ses.uid);
+      var localN = localRecords();
 
       /* первый вход: серверного документа нет — заливаем своё */
       if (!remote || !remote.raw) {
+        /* но пустое устройство не должно создавать пустой документ:
+           иначе оно навсегда «закрепит» пустоту на сервере */
+        if (localN === 0) { setStatus('on'); return false; }
         return push(true).then(function (ok) { setMarker(window.syncLocalTs()); return ok; });
       }
 
@@ -288,8 +304,13 @@
       }
 
       if (localTs > remote.ts) {
+        /* здесь записи новее — но отправлять себя «как есть» нельзя:
+           в облаке может лежать то, чего тут нет, и оно бы стёрлось.
+           поэтому сначала вливаем облако в себя (это только добавляет),
+           и лишь потом отправляем объединённое наверх */
+        if (remote.raw) applyRemote(remote);
         if (!silent) setStatus('on');
-        return push(true).then(function (ok) { setMarker(localTs); return ok; });
+        return push(true).then(function (ok) { setMarker(window.syncLocalTs()); return ok; });
       }
 
       setMarker(remote.ts);
