@@ -389,6 +389,10 @@
     });
   }
 
+  /* прочитать облако и вернуть, что там лежит — НИЧЕГО не применяя.
+     нужно, чтобы показать «в облаке: N записей» до нажатия кнопок */
+  function peek() { return pull().catch(function () { return null; }); }
+
   function syncNow() { return manual(function () { return reconcile(false); }); }
   function upload() { return manual(function () { return push(true); }); }
   function download() {
@@ -421,6 +425,7 @@
     upload: upload,
     download: download,
     restoreBackup: restoreBackup,
+    peek: peek,
     noteChange: noteChange
   };
   window.syncDirty = noteChange;

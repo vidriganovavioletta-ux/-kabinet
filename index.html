@@ -1836,6 +1836,27 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
   .period-nav b{width:96px;font-size:13.5px}
 }
 </style>
+<style>
+/* ---------- панель синхронизации: «здесь» и «в облаке» ---------- */
+.sync-cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.sync-tile{
+  padding:11px 12px;border-radius:14px;background:var(--surface-3);
+  border:1px solid rgba(240,232,214,.08)
+}
+.sync-cap{font-size:10px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:var(--muted)}
+.sync-num{font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.15;margin:3px 0 2px}
+.sync-sub{font-size:11px;line-height:1.45;color:var(--muted)}
+.sync-more{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:12px;
+  padding-top:10px;border-top:1px solid var(--line)}
+.sync-more .lnk{background:none;border:0;padding:0;cursor:pointer;font:inherit;font-size:11px;
+  color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-align:left}
+.sync-more .lnk:hover{color:var(--gold-strong)}
+.sync-more .dot{color:var(--line);font-size:11px}
+@media(max-width:420px){
+  .sync-cmp{grid-template-columns:1fr}
+  .sync-num{font-size:22px}
+}
+</style>
 </head>
 <body>
 <div class="intro-gate" id="introGate" role="dialog" aria-modal="true" aria-label="приветствие">
@@ -9319,7 +9340,7 @@ function stampText(){
 function openData(){
   $('#nameInput').value=S.name;$('#transferBox').value='';
   const st=$('#dataStamp');if(st)st.textContent='последнее изменение: '+stampText();
-  renderSyncBox();openModal('dataModal');
+  renderSyncBox();openModal('dataModal');syncPeek(false);
 }
 
 /* ============ синхронизация: панель ============ */
@@ -9339,16 +9360,93 @@ function syncClock(ts){
   const M=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
   return d.getDate()+' '+M[d.getMonth()]+' в '+hm;
 }
+/* сколько записей в наборе — чтобы честно показать «здесь» и «в облаке».
+   считаем только то, что человек назовёт записью: списки и дни с заметками,
+   без служебных структур вроде месяцев, целей и настроек */
+const SYNC_LISTS=['tasks','workouts','moves','buys','rewards','wishlist','habits',
+                  'words','posts','ideas','work','vision','quotes'];
+const SYNC_DAYS=['food','water','sleep','daylog','mind'];
+function syncCount(o){
+  if(!o||typeof o!=='object') return 0;
+  let n=0;
+  SYNC_LISTS.forEach(k=>{ if(Array.isArray(o[k])) n+=o[k].length });
+  SYNC_DAYS.forEach(k=>{
+    const d=o[k];
+    if(!d||typeof d!=='object'||Array.isArray(d)) return;
+    n+=Object.keys(d).filter(x=>/^\d{4}-\d{2}-\d{2}/.test(x)).length;
+  });
+  return n;
+}
+
+/* склейка двух копий: только добавляет недостающее, ничего не удаляет */
+window.syncMergeDeep=function(a,b){
+  if(Array.isArray(a)||Array.isArray(b)){
+    if(!Array.isArray(a)) return b;
+    if(!Array.isArray(b)) return a;
+    const out=a.slice();
+    const ids=new Set(a.map(x=>x&&x.id).filter(Boolean));
+    const bodies=new Set(a.map(x=>{try{return JSON.stringify(x)}catch(e){return ''}}));
+    b.forEach(x=>{
+      if(x&&x.id){
+        if(!ids.has(x.id)){ out.push(x); ids.add(x.id) }
+      } else {
+        let sig=''; try{ sig=JSON.stringify(x) }catch(e){}
+        if(!bodies.has(sig)){ out.push(x); bodies.add(sig) }
+      }
+    });
+    return out;
+  }
+  if(a&&b&&typeof a==='object'&&typeof b==='object'){
+    const out=Object.assign({},a);
+    Object.keys(b).forEach(k=>{ out[k]=(k in a)?window.syncMergeDeep(a[k],b[k]):b[k] });
+    return out;
+  }
+  if(a===undefined||a===null||a==='') return b;
+  return a;
+};
+
+/* «12.11 в 14:22» */
+function syncWhen(ts){
+  if(!ts) return '—';
+  const d=new Date(Number(ts));
+  if(isNaN(d.getTime())) return '—';
+  const p=n=>String(n).padStart(2,'0');
+  return p(d.getDate())+'.'+p(d.getMonth()+1)+' в '+p(d.getHours())+':'+p(d.getMinutes());
+}
+
+/* что лежит в облаке — только чтение */
+let __peer=null, __peerAsked=false, __peerBusy=false;
+async function syncPeekData(E){
+  try{
+    const r=await E.peek();
+    if(r&&r.raw){
+      let o={}; try{ o=JSON.parse(r.raw) }catch(e){}
+      __peer={n:syncCount(o),ts:Number(r.ts||0),device:r.device||''};
+    } else { __peer={n:0,ts:0,device:''} }
+  }catch(e){ if(!__peer) __peer={n:null,ts:0,device:'',err:String(e.message||e)} }
+  return __peer;
+}
+async function syncPeek(force){
+  const E=syncEngine();
+  if(!E||typeof E.peek!=='function') return;
+  if((__peerAsked&&!force)||__peerBusy) return;
+  __peerBusy=true; __peerAsked=true;
+  await syncPeekData(E);
+  __peerBusy=false;
+  renderSyncBox();
+}
+function syncRefreshPeer(){ __peerAsked=false; syncPeek(true); }
+
 function renderSyncBox(){
   const box=$('#syncBox'); if(!box) return;
   const s=syncState();
   if(!s.configured){
-    box.innerHTML=`<p class="xs muted">Не настроена. Записи и фото живут только в этом браузере. Чтобы они появлялись на всех устройствах, подключи облако: заполни два поля в файле «photos-config.js» — подробности в «КАК-ПОДКЛЮЧИТЬ-ХРАНИЛИЩЕ-ФОТО.md».</p>`;
+    box.innerHTML=`<p class="xs muted">Не настроена. Записи и фото живут только в этом браузере. Чтобы они появлялись на всех устройствах, подключи облако: заполни ключи в файле «sync-config.js» — подробности в «КАК-ПОДКЛЮЧИТЬ-СИНХРОНИЗАЦИЮ.md».</p>`;
     return;
   }
   if(!s.signedIn){
     box.innerHTML=`
-      <p class="xs muted" style="margin-bottom:8px">Один аккаунт на все устройства — и правки появляются сами. Почта может быть любая, письма на неё не идут.</p>
+      <p class="xs muted" style="margin-bottom:8px">Один аккаунт на все устройства. Почта любая, письма на неё не идут.</p>
       <label class="field"><span>почта</span><input type="email" id="syncEmail" autocomplete="username" placeholder="violet@example.com"></label>
       <label class="field" style="margin-top:8px"><span>пароль</span><input type="password" id="syncPass" autocomplete="current-password" placeholder="минимум 6 знаков"></label>
       <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
@@ -9358,7 +9456,13 @@ function renderSyncBox(){
       <p class="xs muted" id="syncMsg" style="margin-top:8px">${s.error?esc(s.error):'на первом устройстве — «создать», на втором — «войти» теми же данными'}</p>`;
     return;
   }
+
   const dot=s.status==='error'?'#C97B6B':(s.status==='on'?'#B9D38E':'#E6B981');
+  const mine=syncCount(S);
+  const peer=__peer;
+  const peerN=peer?peer.n:null;
+  const diff=(peerN!==null && peerN!==mine);
+
   box.innerHTML=`
     <div class="between" style="gap:10px">
       <div style="min-width:0">
@@ -9366,21 +9470,85 @@ function renderSyncBox(){
           <i style="width:7px;height:7px;border-radius:50%;background:${dot};flex:0 0 auto"></i>
           <b style="font-weight:700">${esc(s.email||'')}</b>
         </span>
-        <span class="xs muted" style="display:block;margin-top:3px">${esc(SYNC_COPY[s.status]||s.status)} · ${esc(syncClock(s.lastSync))}</span>
+        <span class="xs muted" style="display:block;margin-top:3px">${esc(SYNC_COPY[s.status]||s.status)}${s.lastSync?' · сверено '+esc(syncClock(s.lastSync)):''}</span>
       </div>
       <button class="btn ghost small" onclick="syncOut()">выйти</button>
     </div>
     ${s.error?`<p class="xs" style="margin-top:8px;color:#E0A99B">${esc(s.error)}</p>`:''}
-    <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
-      <button class="btn small" onclick="syncRun('now')">⇅ синхронизировать</button>
-      <button class="btn ghost small" onclick="syncRun('up')">↑ отправить сюда</button>
-      <button class="btn ghost small" onclick="syncRun('down')">↓ забрать с сервера</button>
+
+    <div class="sync-cmp">
+      <div class="sync-tile">
+        <div class="sync-cap">на этом устройстве</div>
+        <div class="sync-num">${mine}</div>
+        <div class="sync-sub">записей<br>изменено ${esc(S._ts?stampText():'—')}</div>
+      </div>
+      <div class="sync-tile">
+        <div class="sync-cap">в облаке</div>
+        <div class="sync-num">${peerN===null?'—':peerN}</div>
+        <div class="sync-sub">${peerN===null
+          ? (peer&&peer.err ? 'не удалось прочитать<br>проверь связь' : 'пока не смотрели')
+          : ('записей<br>изменено '+esc(syncWhen(peer.ts))+(peer.device?'<br>с устройства «'+esc(peer.device)+'»':''))}</div>
+      </div>
     </div>
-    ${s.hasBackup?`<div class="row" style="margin-top:8px"><button class="btn ghost small" onclick="syncRestore()">↺ вернуть записи этого устройства</button></div>
-      <p class="xs muted" style="margin-top:6px">Перед первой синхронизацией здесь были свои записи — они сохранены. Эта кнопка вернёт их и отправит на сервер.</p>`:''}
-    <p class="xs muted" style="margin-top:8px">Правки уходят сами через пару секунд. Проверка новых — раз в 20 секунд и при возврате в приложение.</p>`;
+
+    <button class="btn small" style="width:100%;margin-top:10px" onclick="syncMergeNow()">⇅ объединить</button>
+    <p class="xs muted" style="margin-top:6px">Склеит обе копии: останется всё, что есть здесь, и всё, что есть в облаке. Ничего не пропадёт.</p>
+
+    <div class="sync-more">
+      <button class="lnk" onclick="syncRefreshPeer()">посмотреть облако ещё раз</button>
+      <span class="dot">·</span>
+      <button class="lnk" onclick="syncReplaceCloud()">заменить облако этим устройством</button>
+      <span class="dot">·</span>
+      <button class="lnk" onclick="syncReplaceLocal()">заменить это устройство облаком</button>
+    </div>
+    <p class="xs muted" style="margin-top:6px">Две нижние кнопки стирают часть записей — они для случая, когда точно знаешь, какая копия верная. Перед ними спросим с числами.</p>
+
+    ${s.hasBackup?`<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
+      <button class="btn ghost small" onclick="syncRestore()">↺ вернуть копию до первой синхронизации</button>
+      <p class="xs muted" style="margin-top:6px">Снимок того, что было на этом устройстве до того, как оно впервые связалось с облаком. Обычно он старый — свежих записей там нет.</p>
+    </div>`:''}`;
 }
-function syncMsg(t){const m=$('#syncMsg');if(m)m.textContent=t}
+
+/* объединить: забрать облачное, склеить, отправить обратно */
+async function syncMergeNow(){
+  const E=syncEngine(); if(!E) return;
+  try{
+    await E.download();
+    await E.upload();
+    render(); renderSyncBox(); syncPeek(true);
+    toast('объединено — записи с обоих устройств на месте');
+  }catch(e){ toast(String(e.message||e)) }
+}
+
+/* заменить облако записями этого устройства */
+async function syncReplaceCloud(){
+  const E=syncEngine(); if(!E) return;
+  const p=await syncPeekData(E);
+  const mine=syncCount(S);
+  if(!confirm('Отправить записи этого устройства в облако, заменив там всё?\n\nЗдесь: '+mine+' записей.\nВ облаке: '+(p&&p.n!==null?p.n:'?')+(p&&p.ts?' записей, изменено '+syncWhen(p.ts):'')+'.\n\nНа других устройствах при следующем открытии останется только эта копия. Если не уверена — жми «объединить».')) return;
+  try{
+    await E.upload();
+    renderSyncBox(); syncPeek(true);
+    toast('в облако отправлена копия этого устройства');
+  }catch(e){ toast(String(e.message||e)) }
+}
+
+/* заменить это устройство облаком */
+async function syncReplaceLocal(){
+  const E=syncEngine(); if(!E) return;
+  const p=await syncPeekData(E);
+  const mine=syncCount(S);
+  if(!p||!p.n){ return toast('в облаке пусто — заменять нечем') }
+  if(!confirm('Заменить записи на этом устройстве тем, что лежит в облаке?\n\nЗдесь: '+mine+' записей.\nВ облаке: '+p.n+' записей, изменено '+syncWhen(p.ts)+(p.device?' с устройства «'+p.device+'»':'')+'.\n\nВсё, чего нет в облаке, пропадёт здесь. Если не уверена — жми «объединить».')) return;
+  try{
+    window.__syncMode='replace';
+    await E.download();
+    await E.upload();
+    render(); renderSyncBox(); syncPeek(true);
+    toast('заменено копией из облака');
+  }catch(e){ window.__syncMode='merge'; toast(String(e.message||e)) }
+}
+
 async function syncAuth(mode){
   const E=syncEngine();
   if(!E) return;
@@ -9422,7 +9590,19 @@ window.syncApplyRaw=function(raw){
     const data=JSON.parse(raw);
     if(!data||typeof data!=='object') return;
     const keep=data._ts||0;
-    S=Object.assign(seed(),data);
+    /* по умолчанию — СКЛЕЙКА: чужие записи добавляются, свои остаются.
+       Замена целиком только по явной кнопке (window.__syncMode='replace') */
+    if(window.__syncMode!=='replace'){
+      const before=syncCount(S);
+      const merged=window.syncMergeDeep(JSON.parse(JSON.stringify(S)),data);
+      merged._ts=Math.max(Number(S._ts||0),Number(keep||0));
+      if(syncCount(merged)>before) merged._ts=Date.now();
+      window.__syncMode='merge';
+      S=merged;
+    } else {
+      window.__syncMode='merge';
+      S=Object.assign(seed(),data);
+    }
     /* данные могли прийти от прежней версии кабинета — подставляем пустые
        коллекции, иначе раздел с фото падает и страница белеет */
     if(!Array.isArray(S.vision)) S.vision=[];
@@ -9431,11 +9611,9 @@ window.syncApplyRaw=function(raw){
     window.__syncQuiet=true;
     try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
     render(); renderSyncBox();
-    S._ts=keep;
-    try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
     setTimeout(()=>{window.__syncQuiet=false},1200);
     const st=$('#dataStamp'); if(st) st.textContent='последнее изменение: '+stampText();
-    toast('обновлено с другого устройства');
+    toast('добавлено с другого устройства — своё на месте');
   }catch(e){}
 };
 window.syncGetRaw=function(){return JSON.stringify(S)};
