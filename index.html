@@ -4501,7 +4501,33 @@ function load(){
   (d.words||[]).forEach(w=>{w.lang=w.lang||'fr'});
   return d;
 }
-function save(){try{const o=Object.assign({},S);delete o._ts;const h=JSON.stringify(o);const ch=h!==save._h;if(ch){save._h=h;S._ts=Date.now()}localStorage.setItem(LS,JSON.stringify(S));if(ch&&window.syncDirty)window.syncDirty()}catch(e){if(!save._warned){save._warned=1;toast('Память браузера заполнена — сделай экспорт и удали лишние фото')}}}
+/* ставит запись времени правки на те записи, которые изменились.
+   без этого галочку «сделано» нельзя было отличить от исходной версии */
+function saveStampTouched(prev,cur){
+  const now=Date.now();
+  const strip=o=>{const c=Object.assign({},o);delete c.u;return JSON.stringify(c)};
+  ['tasks','workouts','moves','buys','rewards','wishlist','habits','words','posts','ideas','work','vision','quotes'].forEach(k=>{
+    const a=prev&&prev[k], b=cur&&cur[k];
+    if(!Array.isArray(a)||!Array.isArray(b)) return;
+    const was={}; a.forEach(x=>{ if(x&&x.id) was[x.id]=strip(x) });
+    b.forEach(x=>{
+      if(!x||!x.id) return;
+      if(was[x.id]===undefined || was[x.id]!==strip(x)) x.u=now;
+    });
+  });
+}
+function save(){
+  try{
+    saveStampTouched(save._prev||null,S);
+    const o=Object.assign({},S);delete o._ts;
+    const h=JSON.stringify(o);
+    const ch=h!==save._h;
+    if(ch){save._h=h;S._ts=Date.now()}
+    save._prev=JSON.parse(h);
+    localStorage.setItem(LS,JSON.stringify(S));
+    if(ch&&window.syncDirty)window.syncDirty();
+  }catch(e){if(!save._warned){save._warned=1;toast('Память браузера заполнена — сделай экспорт и удали лишние фото')}}
+}
 
 /* ---- вложения: файлы лежат в IndexedDB, поэтому 5 МБ localStorage их не режут ---- */
 const FILES={
@@ -9388,7 +9414,17 @@ window.syncMergeDeep=function(a,b){
     const bodies=new Set(a.map(x=>{try{return JSON.stringify(x)}catch(e){return ''}}));
     b.forEach(x=>{
       if(x&&x.id){
-        if(!ids.has(x.id)){ out.push(x); ids.add(x.id) }
+        let at=-1;
+        for(let i2=0;i2<out.length;i2++){ if(out[i2]&&out[i2].id===x.id){ at=i2; break } }
+        if(at<0){ out.push(x); ids.add(x.id) }
+        else {
+          /* запись есть с обеих сторон — берём ту, которую правили позже.
+             именно из-за отсутствия этого правила галочки не переезжали */
+          const mine=out[at];
+          const lu=Number(mine&&mine.u||0), ru=Number(x.u||0);
+          if(ru>lu) out[at]=x;
+          else if(ru===lu&&ru>0) out[at]=Object.assign({},x,mine);
+        }
       } else {
         let sig=''; try{ sig=JSON.stringify(x) }catch(e){}
         if(!bodies.has(sig)){ out.push(x); bodies.add(sig) }
@@ -9549,17 +9585,28 @@ async function syncReplaceLocal(){
   }catch(e){ window.__syncMode='merge'; toast(String(e.message||e)) }
 }
 
+/* показать сообщение под формой входа. раньше этой функции не было —
+   вход обрывался на первой же строке, и «ничего не происходило» */
+function syncMsg(text, bad){
+  const el=$('#syncMsg');
+  if(el){ el.textContent=String(text||''); el.style.color = bad ? '#E0A99B' : ''; }
+  if(bad) toast(String(text||''));
+}
+
 async function syncAuth(mode){
   const E=syncEngine();
-  if(!E) return;
+  if(!E){ syncMsg('синхронизация не настроена в этом приложении', true); return; }
   const em=($('#syncEmail')?.value||'').trim(), pw=$('#syncPass')?.value||'';
-  if(!em||em.indexOf('@')<0) return syncMsg('нужна почта вида имя@домен');
-  if(pw.length<6) return syncMsg('пароль минимум 6 знаков');
+  if(!em||em.indexOf('@')<0) return syncMsg('нужна почта вида имя@домен', true);
+  if(pw.length<6) return syncMsg('пароль минимум 6 знаков', true);
   syncMsg('соединяюсь…');
   try{
     mode==='up'? await E.signUp(em,pw) : await E.signIn(em,pw);
     renderSyncBox(); render(); toast('синхронизация включена');
-  }catch(e){ syncMsg(String(e.message||e)); }
+  }catch(e){
+    const m=String((e&&e.message)||e||'не получилось');
+    syncMsg(m, true);
+  }
 }
 async function syncOut(){
   if(!confirm('Отключить синхронизацию на этом устройстве? Записи здесь останутся.')) return;
