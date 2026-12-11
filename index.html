@@ -3638,7 +3638,7 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
     </div>
     <p class="small muted" style="margin-top:8px">Телефон и компьютер хранят записи <b>отдельно</b> — браузер не передаёт их между устройствами сам. Ниже перенос в один тап.</p>
     <p class="xs muted" id="dataStamp" style="margin-top:6px"></p>
-    <p class="xs muted" id="appVer" style="margin-top:4px;opacity:.5">версия 10 — если этой строки нет, файл не обновился</p>
+    <p class="xs muted" id="appVer" style="margin-top:4px;opacity:.5">версия 11 — если этой строки нет, файл не обновился</p>
     <div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">
       <button class="btn" onclick="exportData()">⤓ экспорт в файл</button>
       <button class="btn ghost" onclick="document.getElementById('importFile').click()">⤒ импорт</button>
@@ -4317,10 +4317,10 @@ select option:checked{background:#2A5246;color:var(--gold-strong)}
     <span class="opill" id="oraclePill">карточка дня</span>
   </div>
 </div>
-<script src="photos-config.js"></script>
-<script src="cloud.js"></script>
-<script src="sync-config.js"></script>
-<script src="sync.js"></script>
+<script src="photos-config.js?v=11"></script>
+<script src="cloud.js?v=11"></script>
+<script src="sync-config.js?v=11"></script>
+<script src="sync.js?v=11"></script>
 <script>
 /* ============ базовое ============ */
 const LS='vi_kabinet_v2';
@@ -9465,7 +9465,12 @@ async function syncPeekData(E){
 }
 async function syncPeek(force){
   const E=syncEngine();
-  if(!E||typeof E.peek!=='function') return;
+  if(!E){ __peer={n:null,ts:0,device:'',err:'нет связи с облаком'}; renderSyncBox(); return; }
+  if(typeof E.peek!=='function'){
+    /* функция чтения живёт в cloud.js — если её нет, файл не обновился */
+    __peer={n:null,ts:0,device:'',err:'файл cloud.js старая копия — загрузи новую'};
+    renderSyncBox(); return;
+  }
   if((__peerAsked&&!force)||__peerBusy) return;
   __peerBusy=true; __peerAsked=true;
   await syncPeekData(E);
@@ -9523,7 +9528,7 @@ function renderSyncBox(){
         <div class="sync-cap">в облаке</div>
         <div class="sync-num">${peerN===null?'—':peerN}</div>
         <div class="sync-sub">${peerN===null
-          ? (peer&&peer.err ? 'не удалось прочитать<br>проверь связь' : 'пока не смотрели')
+          ? (peer&&peer.err ? esc(peer.err) : 'пока не смотрели')
           : ('записей<br>изменено '+esc(syncWhen(peer.ts))+(peer.device?'<br>с устройства «'+esc(peer.device)+'»':''))}</div>
       </div>
     </div>
@@ -10154,6 +10159,20 @@ if ('serviceWorker' in navigator) {
           var w = r.installing;
           if (!w) return;
           w.addEventListener('statechange', function () {
+            if (w.state === 'installed' && navigator.serviceWorker.controller) {
+              try { w.postMessage('skip-waiting'); } catch (e) {}
+            }
+          });
+        });
+      })
+      .catch(function () { /* офлайн не обязателен: кабинет работает и так */ });
+  });
+}
+</script>
+</body>
+</html>
+
+) {
             if (w.state === 'installed' && navigator.serviceWorker.controller) {
               try { w.postMessage('skip-waiting'); } catch (e) {}
             }

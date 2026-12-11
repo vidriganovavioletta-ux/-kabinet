@@ -197,6 +197,22 @@
     });
   }
 
+  /* прочитать облако, НЕ применяя к себе — для плитки «в облаке» */
+  function peek(){
+    if(!ses) return Promise.resolve(null);
+    var uid = jwtSub(ses.access_token);
+    if(!uid) return Promise.resolve(null);
+    return freshToken().then(function(s){
+      return api('/rest/v1/cabinets?select=state,ts,device&user_id=eq.' + encodeURIComponent(uid),
+                 { headers: authHeaders(s) });
+    }).then(function(r){
+      if(!r.ok) throw new Error(authError(r.body));
+      var row = (r.body && r.body[0]) || null;
+      if(!row || !row.state) return null;
+      return { raw: row.state, ts: Number(row.ts || 0), device: row.device || '' };
+    });
+  }
+
   function pull(){
     if(!ses) return Promise.resolve(false);
     /* приложение ещё не готово принимать данные — подождём следующего круга */
@@ -213,9 +229,11 @@
       var row = (r.body && r.body[0]) || null;
       if(!row || !row.state) return false;
       var remoteTs = Number(row.ts || 0);
-      var localTs  = (window.syncLocalTs && window.syncLocalTs()) || 0;
-      if(remoteTs <= markerFor(uid) && localTs > remoteTs) return false;
-      if(remoteTs <= localTs && markerFor(uid) >= remoteTs) return false;
+      var seen = markerFor(uid);
+      /* применяем всё, чего ещё не видели. раньше здесь стояло сравнение
+         с местным временем — из-за него чужие правки не доезжали, если
+         это устройство что-то записало последним */
+      if(remoteTs && remoteTs <= seen) return false;
       return applyRemote(row.state, remoteTs);
     });
   }
@@ -351,6 +369,7 @@
     upload: function(){ return manual(push); },
     download: function(){ return manual(pull); },
     restoreBackup: restoreBackup,
-    hasBackup: hasBackup
+    hasBackup: hasBackup,
+    peek: peek
   };
 })();
