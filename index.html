@@ -3638,7 +3638,7 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
     </div>
     <p class="small muted" style="margin-top:8px">Телефон и компьютер хранят записи <b>отдельно</b> — браузер не передаёт их между устройствами сам. Ниже перенос в один тап.</p>
     <p class="xs muted" id="dataStamp" style="margin-top:6px"></p>
-    <p class="xs muted" id="appVer" style="margin-top:4px;opacity:.5">версия 11 — если этой строки нет, файл не обновился</p>
+    <p class="xs muted" id="appVer" style="margin-top:4px;opacity:.5">версия 12 — если этой строки нет, файл не обновился</p>
     <div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">
       <button class="btn" onclick="exportData()">⤓ экспорт в файл</button>
       <button class="btn ghost" onclick="document.getElementById('importFile').click()">⤒ импорт</button>
@@ -4317,10 +4317,10 @@ select option:checked{background:#2A5246;color:var(--gold-strong)}
     <span class="opill" id="oraclePill">карточка дня</span>
   </div>
 </div>
-<script src="photos-config.js?v=11"></script>
-<script src="cloud.js?v=11"></script>
-<script src="sync-config.js?v=11"></script>
-<script src="sync.js?v=11"></script>
+<script src="photos-config.js?v=12"></script>
+<script src="cloud.js?v=12"></script>
+<script src="sync-config.js?v=12"></script>
+<script src="sync.js?v=12"></script>
 <script>
 /* ============ базовое ============ */
 const LS='vi_kabinet_v2';
@@ -4517,8 +4517,26 @@ function saveStampTouched(prev,cur){
     });
   });
 }
+/* запоминает, что запись удалили. без этого удаление «воскресало»:
+   склейка видела её в облаке и возвращала обратно */
+function saveTrackDeletes(prev,cur){
+  if(!prev||!cur) return;
+  const now=Date.now();
+  if(!cur._del||typeof cur._del!=='object') cur._del={};
+  ['tasks','workouts','moves','buys','rewards','wishlist','habits','words','posts','ideas','work','vision','quotes'].forEach(k=>{
+    const a=prev[k], b=cur[k];
+    if(!Array.isArray(a)||!Array.isArray(b)) return;
+    const alive={}; b.forEach(x=>{ if(x&&x.id) alive[x.id]=1 });
+    a.forEach(x=>{
+      if(!x||!x.id||alive[x.id]) return;
+      if(!cur._del[k]) cur._del[k]={};
+      cur._del[k][x.id]=now;
+    });
+  });
+}
 function save(){
   try{
+    saveTrackDeletes(save._prev||null,S);
     saveStampTouched(save._prev||null,S);
     const o=Object.assign({},S);delete o._ts;
     const h=JSON.stringify(o);
@@ -9638,6 +9656,38 @@ async function syncRun(kind){
     toast(kind==='down'? (r?'забрано с сервера':'на сервере пусто'):'готово');
   }catch(e){ renderSyncBox(); toast(String(e.message||e)); }
 }
+/* удалённое не возвращаем: если метка удаления новее последней правки —
+   запись действительно стёрта, а не изменена на другом устройстве */
+function syncMergeDel(a,b){
+  const out={};
+  [a,b].forEach(src=>{
+    if(!src||typeof src!=='object') return;
+    Object.keys(src).forEach(k=>{
+      const m=src[k]; if(!m||typeof m!=='object') return;
+      out[k]=out[k]||{};
+      Object.keys(m).forEach(id=>{
+        out[k][id]=Math.max(Number(out[k][id]||0),Number(m[id]||0));
+      });
+    });
+  });
+  return out;
+}
+function syncDropDeleted(obj){
+  if(!obj||typeof obj!=='object'||!obj._del) return obj;
+  const d=obj._del;
+  Object.keys(d).forEach(k=>{
+    if(!Array.isArray(obj[k])) return;
+    const m=d[k]||{};
+    obj[k]=obj[k].filter(x=>{
+      if(!x||!x.id) return true;
+      const ts=Number(m[x.id]||0);
+      if(!ts) return true;
+      /* запись правилась позже удаления — значит её вернули намеренно */
+      return Number(x.u||0)>ts;
+    });
+  });
+  return obj;
+}
 window.syncApplyRaw=function(raw){
   try{
     const data=JSON.parse(raw);
@@ -9648,19 +9698,22 @@ window.syncApplyRaw=function(raw){
     if(window.__syncMode!=='replace'){
       const before=syncCount(S);
       const merged=window.syncMergeDeep(JSON.parse(JSON.stringify(S)),data);
+      merged._del=syncMergeDel(S._del,data._del);
       merged._ts=Math.max(Number(S._ts||0),Number(keep||0));
       if(syncCount(merged)>before) merged._ts=Date.now();
+      syncDropDeleted(merged);
       window.__syncMode='merge';
       S=merged;
     } else {
       window.__syncMode='merge';
       S=Object.assign(seed(),data);
+      syncDropDeleted(S);
     }
     /* данные могли прийти от прежней версии кабинета — подставляем пустые
        коллекции, иначе раздел с фото падает и страница белеет */
     if(!Array.isArray(S.vision)) S.vision=[];
     if(!Array.isArray(S.quotes)) S.quotes=[];
-    try{const o=Object.assign({},S);delete o._ts;save._h=JSON.stringify(o)}catch(e){}
+    try{const o=Object.assign({},S);delete o._ts;const hh=JSON.stringify(o);save._h=hh;save._prev=JSON.parse(hh)}catch(e){}
     window.__syncQuiet=true;
     try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
     render(); renderSyncBox();
