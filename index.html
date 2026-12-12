@@ -1857,6 +1857,98 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
   .sync-num{font-size:22px}
 }
 </style>
+<style id="wish-css">
+/* ============ v18: «показать здесь» — окно с картой желаний ============ */
+.wish-wrap{position:fixed;inset:0;z-index:130;display:grid;place-items:center;padding:22px;
+  opacity:0;visibility:hidden;transition:opacity .34s ease,visibility .34s ease}
+.wish-wrap.open{opacity:1;visibility:visible}
+.wish-bg{position:absolute;inset:0;background:rgba(6,14,11,.55);
+  -webkit-backdrop-filter:blur(14px) saturate(115%);backdrop-filter:blur(14px) saturate(115%)}
+.wish-box{position:relative;width:min(1000px,95vw);max-height:90vh;display:flex;flex-direction:column;
+  border-radius:26px;overflow:hidden;
+  background:linear-gradient(158deg,rgba(28,46,36,.93),rgba(14,26,21,.96) 48%,rgba(9,17,13,.97));
+  border:1px solid rgba(231,196,142,.26);
+  box-shadow:0 40px 90px -40px #000,0 0 0 1px rgba(255,255,255,.04) inset;
+  transform:translateY(34px) scale(.965);opacity:0;
+  transition:transform .46s cubic-bezier(.19,.86,.3,1),opacity .34s ease}
+.wish-wrap.open .wish-box{transform:none;opacity:1}
+
+.wish-head{display:flex;align-items:center;gap:14px;padding:20px 24px 16px;flex-wrap:wrap;
+  border-bottom:1px solid rgba(231,196,142,.13)}
+.wish-title{font-family:'Cormorant Garamond',serif;font-size:27px;font-weight:600;letter-spacing:.03em;
+  color:#F3EAD8;margin:0;line-height:1.1;flex:1 1 220px;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wish-sub{font-size:10.5px;letter-spacing:.26em;text-transform:uppercase;color:rgba(231,196,142,.62);
+  margin-top:3px}
+.wish-count{font-size:11.5px;letter-spacing:.05em;color:#CFC3A8;white-space:nowrap;
+  border:1px solid rgba(231,196,142,.24);border-radius:999px;padding:4px 12px}
+.wish-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wish-btn{border:1px solid rgba(231,196,142,.3);background:rgba(255,255,255,.045);color:#EDE3CE;
+  border-radius:11px;padding:8px 14px;font-size:12.5px;cursor:pointer;transition:.16s;white-space:nowrap}
+.wish-btn:hover{background:rgba(231,196,142,.9);color:#20140a;border-color:transparent}
+.wish-btn.solid{background:rgba(231,196,142,.92);color:#20140a;border-color:transparent}
+.wish-btn.solid:hover{background:#F5DFB6}
+.wish-x{width:34px;height:34px;border-radius:50%;border:1px solid rgba(231,196,142,.3);
+  background:rgba(255,255,255,.04);color:#EDE3CE;cursor:pointer;font-size:14px;display:grid;place-items:center;
+  transition:.16s;flex:0 0 auto}
+.wish-x:hover{background:rgba(231,196,142,.9);color:#20140a;border-color:transparent}
+
+.wish-body{overflow-y:auto;overflow-x:hidden;padding:18px 24px 24px;flex:1 1 auto;
+  -webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.wish-body::-webkit-scrollbar{width:9px}
+.wish-body::-webkit-scrollbar-thumb{background:rgba(231,196,142,.22);border-radius:99px}
+.wish-body::-webkit-scrollbar-track{background:transparent}
+.wish-grid{column-count:4;column-gap:12px}
+.wish-tile{position:relative;break-inside:avoid;margin:0 0 12px;border-radius:15px;overflow:hidden;
+  background:rgba(255,255,255,.05);cursor:zoom-in;line-height:0;
+  border:1px solid rgba(255,255,255,.05);
+  opacity:0;transform:translateY(14px);
+  animation:wishTile .5s cubic-bezier(.2,.8,.3,1) forwards}
+.wish-tile img{width:100%;height:auto;display:block;transition:transform .5s cubic-bezier(.2,.8,.3,1),filter .35s}
+.wish-tile:hover img{transform:scale(1.045);filter:brightness(1.06)}
+.wish-tile figcaption{position:absolute;left:0;right:0;bottom:0;padding:22px 12px 10px;line-height:1.4;
+  font-size:11.5px;color:#F6EFDF;background:linear-gradient(to top,rgba(4,10,8,.9),rgba(4,10,8,0));
+  opacity:0;transition:opacity .25s}
+.wish-tile:hover figcaption{opacity:1}
+@keyframes wishTile{to{opacity:1;transform:none}}
+
+.wish-empty{text-align:center;padding:42px 20px 34px;color:#DCD1B9}
+.wish-empty .we-ico{font-size:30px;opacity:.75;margin-bottom:12px}
+.wish-empty h4{font-family:'Cormorant Garamond',serif;font-size:25px;font-weight:600;color:#F3EAD8;margin:0 0 8px}
+.wish-empty p{font-size:13px;line-height:1.65;max-width:430px;margin:0 auto 18px;opacity:.82}
+.wish-empty b{color:#F0DDB6}
+
+.wish-add{display:none;padding:0 0 18px}
+.wish-add.on{display:block}
+.wish-add textarea{width:100%;min-height:104px;border-radius:14px;resize:vertical;
+  background:rgba(0,0,0,.28);border:1px solid rgba(231,196,142,.22);color:#F0E8D6;
+  padding:12px 14px;font-size:12.5px;line-height:1.55;font-family:inherit}
+.wish-add textarea:focus{outline:none;border-color:rgba(231,196,142,.55)}
+.wish-add .wa-row{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.wish-add .wa-hint{font-size:11.5px;line-height:1.55;color:rgba(207,195,168,.72);flex:1 1 240px}
+
+.wish-zoom{position:fixed;inset:0;z-index:140;display:grid;place-items:center;padding:16px;
+  background:rgba(3,9,7,.95);opacity:0;visibility:hidden;transition:opacity .22s,visibility .22s;cursor:zoom-out}
+.wish-zoom.open{opacity:1;visibility:visible}
+.wish-zoom img{max-width:100%;max-height:100%;object-fit:contain;border-radius:14px;
+  box-shadow:0 30px 70px -30px #000}
+
+@media (max-width:900px){.wish-grid{column-count:3}}
+@media (max-width:620px){
+  .wish-grid{column-count:2;column-gap:9px}
+  .wish-tile{margin-bottom:9px;border-radius:12px}
+  .wish-wrap{padding:10px}
+  .wish-box{max-height:94vh;border-radius:20px}
+  .wish-head{padding:14px 15px 12px;gap:9px}
+  .wish-title{font-size:20px;flex:1 1 120px}
+  .wish-body{padding:13px 14px 18px}
+  .wish-btn{padding:7px 11px;font-size:12px}
+}
+@media (prefers-reduced-motion:reduce){
+  .wish-box{transition:none}
+  .wish-tile{animation:none;opacity:1;transform:none}
+}
+</style>
 </head>
 <body>
 <div class="intro-gate" id="introGate" role="dialog" aria-modal="true" aria-label="приветствие">
@@ -3638,7 +3730,7 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
     </div>
     <p class="small muted" style="margin-top:8px">Телефон и компьютер хранят записи <b>отдельно</b> — браузер не передаёт их между устройствами сам. Ниже перенос в один тап.</p>
     <p class="xs muted" id="dataStamp" style="margin-top:6px"></p>
-    <p class="xs muted" id="appVer" style="margin-top:4px;opacity:.5">версия 16 · защита данных — если этой строки нет, файл не обновился</p>
+    <p class="xs muted" id="appVer" style="margin-top:4px;opacity:.5">версия 18 · защита данных — если этой строки нет, файл не обновился</p>
     <div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">
       <button class="btn" onclick="exportData()">⤓ экспорт в файл</button>
       <button class="btn ghost" onclick="document.getElementById('importFile').click()">⤒ импорт</button>
@@ -10316,5 +10408,190 @@ window.forceAppUpdate=function(){
 #monthGoals .item .t b,#mTodoList .item .t b{white-space:normal;line-height:1.4}
 #monthGoals .item .t,#mTodoList .item .t{padding-top:2px}
 </style>
+
+<div class="wish-wrap" id="wzWrap" aria-hidden="true">
+  <div class="wish-bg" onclick="wishClose()"></div>
+  <div class="wish-box" role="dialog" aria-modal="true" aria-label="карта желаний">
+    <div class="wish-head">
+      <div style="flex:1 1 220px;min-width:0">
+        <h3 class="wish-title" id="wzTitle">Карта желаний</h3>
+        <div class="wish-sub" id="wzSub">pinterest</div>
+      </div>
+      <span class="wish-count" id="wzCount">0</span>
+      <div class="wish-act">
+        <button class="wish-btn" id="wzBoard" onclick="wishOpenBoard()">открыть доску</button>
+        <button class="wish-btn solid" onclick="wzAddToggle()">＋ добавить</button>
+        <button class="wish-x" onclick="wishClose()" aria-label="закрыть">✕</button>
+      </div>
+    </div>
+    <div class="wish-body">
+      <div class="wish-add" id="wzAdd">
+        <textarea id="wzAddText" spellcheck="false"
+          placeholder="Вставь ссылки — каждая с новой строки или через пробел.&#10;Годятся адреса картинок: i.pinimg.com/564x/….jpg"></textarea>
+        <div class="wa-row">
+          <span class="wa-hint">Ссылка нужна на саму картинку: правый клик по фото на Pinterest → «Копировать адрес изображения».</span>
+          <button class="wish-btn" onclick="wzAddToggle()">отмена</button>
+          <button class="wish-btn solid" onclick="wzAddSave()">добавить в карту</button>
+        </div>
+      </div>
+      <div class="wish-grid" id="wzGrid"></div>
+      <div class="wish-empty" id="wzEmpty" hidden>
+        <div class="we-ico">✦</div>
+        <h4>Карта пока пустая</h4>
+        <p>Добавь картинки — и они будут открываться здесь, все сразу, как доска в Pinterest.<br><b>＋ добавить</b> — вставить ссылки пачкой.</p>
+        <button class="wish-btn solid" onclick="wzAddToggle()">＋ добавить ссылки</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="wish-zoom" id="wzZoom" onclick="wzZoomClose()"><img id="wzZoomImg" alt=""></div>
+<script id="wish-js">
+/* ============ v18: окно карты желаний ============ */
+function wishItems(){
+  var arr=(typeof S!=='undefined'&&S&&Array.isArray(S.vision))?S.vision:[];
+  return arr.filter(function(v){return v&&v.img;});
+}
+
+function wishRender(){
+  var g=document.getElementById('wzGrid'), em=document.getElementById('wzEmpty'),
+      cnt=document.getElementById('wzCount'), ttl=document.getElementById('wzTitle'),
+      sub=document.getElementById('wzSub'), bd=document.getElementById('wzBoard');
+  if(!g) return;
+  var items=wishItems();
+
+  if(ttl){
+    var own=(typeof S!=='undefined'&&S&&S.visionTitle)?String(S.visionTitle).trim():'';
+    var pd=(typeof pinData==='function')?pinData():null;
+    ttl.textContent=own||(pd&&pd.name)||'Карта желаний';
+  }
+  if(bd){
+    var pd2=(typeof pinData==='function')?pinData():null;
+    bd.style.display=(pd2&&pd2.url)?'':'none';
+  }
+  if(sub){
+    var pd3=(typeof pinData==='function')?pinData():null;
+    sub.textContent=(pd3&&pd3.url)?('доска · '+String(pd3.url).replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'')):'личная карта';
+  }
+  if(cnt) cnt.textContent=items.length?(items.length+' '+wishWord(items.length)):'пусто';
+
+  if(!items.length){
+    g.innerHTML=''; g.hidden=true; if(em) em.hidden=false; return;
+  }
+  g.hidden=false; if(em) em.hidden=true;
+
+  g.innerHTML=items.map(function(v,i){
+    var src=(typeof esc==='function')?esc(v.img):v.img;
+    var full=(v.full||v.img);
+    var cap=v.cap?('<figcaption>'+((typeof esc==='function')?esc(v.cap):v.cap)+'</figcaption>'):'';
+    var d=Math.min(i*34,340);
+    return '<figure class="wish-tile" style="animation-delay:'+d+'ms" onclick="wzZoom(this)">'
+      +'<img src="'+src+'" alt="" loading="lazy" data-full="'+((typeof esc==='function')?esc(full):full)+'"'
+      +' onerror="this.closest(\'.wish-tile\').style.display=\'none\'">'
+      +cap+'</figure>';
+  }).join('');
+}
+
+function wishWord(n){
+  var m=n%100, k=n%10;
+  if(m>10&&m<20) return 'картинок';
+  if(k===1) return 'картинка';
+  if(k>=2&&k<=4) return 'картинки';
+  return 'картинок';
+}
+
+function wishOpen(){
+  var w=document.getElementById('wzWrap'); if(!w) return;
+  var add=document.getElementById('wzAdd');
+  if(add) add.classList.remove('on');
+  wishRender();
+  w.classList.add('open');
+  w.setAttribute('aria-hidden','false');
+  document.body.style.overflow='hidden';
+  var b=document.querySelector('.wish-body'); if(b) b.scrollTop=0;
+}
+
+function wishClose(){
+  var w=document.getElementById('wzWrap'); if(!w) return;
+  wzZoomClose();
+  w.classList.remove('open');
+  w.setAttribute('aria-hidden','true');
+  document.body.style.overflow='';
+}
+
+function wzZoom(el){
+  var z=document.getElementById('wzZoom'), im=document.getElementById('wzZoomImg');
+  if(!z||!im||!el) return;
+  var inner=el.querySelector('img'); if(!inner) return;
+  im.src=inner.dataset.full||inner.src;
+  z.classList.add('open');
+}
+function wzZoomClose(){
+  var z=document.getElementById('wzZoom'), im=document.getElementById('wzZoomImg');
+  if(!z) return;
+  z.classList.remove('open');
+  if(im) im.src='';
+}
+
+function wishOpenBoard(){
+  var pd=(typeof pinData==='function')?pinData():null;
+  if(!pd||!pd.url) return;
+  try{ window.open(pd.url,'_blank','noopener'); }catch(e){ location.href=pd.url; }
+}
+
+function wzAddToggle(){
+  var a=document.getElementById('wzAdd'), t=document.getElementById('wzAddText');
+  if(!a) return;
+  a.classList.toggle('on');
+  if(a.classList.contains('on')&&t){ setTimeout(function(){ t.focus(); },90); }
+}
+
+function wzAddSave(){
+  var t=document.getElementById('wzAddText');
+  if(!t||typeof S==='undefined') return;
+  var raw=String(t.value||'').trim();
+  if(!raw){ return; }
+  S.vision=S.vision||[];
+  var parts=raw.split(/[\s,]+/).map(function(x){return x.trim();}).filter(Boolean);
+  var added=0, bad=[];
+
+  function push(u,cap){
+    if(S.vision.some(function(x){return x.img===u;})) return;
+    var id=(typeof uid==='function')?uid():('v'+Date.now()+Math.floor(Math.random()*1e5));
+    S.vision.push({id:id,img:u,cap:cap||'',size:'sq'});
+    added++;
+  }
+
+  parts.forEach(function(p){
+    if(typeof linkProblem==='function'){
+      var prob=linkProblem(p); if(prob){ bad.push('• '+prob); return; }
+    }
+    var u=(typeof normImgUrl==='function')?normImgUrl(p):p;
+    if(!u){ bad.push('• не похоже на ссылку: '+p.slice(0,50)); return; }
+    push(u,'');
+  });
+
+  if(added){
+    try{ save(); }catch(e){}
+    t.value='';
+    try{ renderVision(); }catch(e){}
+    document.getElementById('wzAdd').classList.remove('on');
+    wishRender();
+    if(typeof toast==='function') toast(added===1?'Картинка добавлена':('Добавлено: '+added));
+  }
+  if(bad.length){
+    alert('Не добавила:\n\n'+bad.slice(0,8).join('\n'));
+  }
+}
+
+window.pinEmbed=function(){ wishOpen(); };
+
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Escape') return;
+  var z=document.getElementById('wzZoom');
+  if(z&&z.classList.contains('open')){ wzZoomClose(); e.stopPropagation(); return; }
+  var w=document.getElementById('wzWrap');
+  if(w&&w.classList.contains('open')){ wishClose(); }
+});
+</script>
 </body>
 </html>
