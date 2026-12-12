@@ -3638,7 +3638,7 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
     </div>
     <p class="small muted" style="margin-top:8px">Телефон и компьютер хранят записи <b>отдельно</b> — браузер не передаёт их между устройствами сам. Ниже перенос в один тап.</p>
     <p class="xs muted" id="dataStamp" style="margin-top:6px"></p>
-    <p class="xs muted" id="appVer" style="margin-top:4px;opacity:.5">версия 12 — если этой строки нет, файл не обновился</p>
+    <p class="xs muted" id="appVer" style="margin-top:4px;opacity:.5">версия 13 — если этой строки нет, файл не обновился</p>
     <div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">
       <button class="btn" onclick="exportData()">⤓ экспорт в файл</button>
       <button class="btn ghost" onclick="document.getElementById('importFile').click()">⤒ импорт</button>
@@ -4317,10 +4317,10 @@ select option:checked{background:#2A5246;color:var(--gold-strong)}
     <span class="opill" id="oraclePill">карточка дня</span>
   </div>
 </div>
-<script src="photos-config.js?v=12"></script>
-<script src="cloud.js?v=12"></script>
-<script src="sync-config.js?v=12"></script>
-<script src="sync.js?v=12"></script>
+<script src="photos-config.js?v=13"></script>
+<script src="cloud.js?v=13"></script>
+<script src="sync-config.js?v=13"></script>
+<script src="sync.js?v=13"></script>
 <script>
 /* ============ базовое ============ */
 const LS='vi_kabinet_v2';
@@ -9424,41 +9424,77 @@ function syncCount(o){
 }
 
 /* склейка двух копий: только добавляет недостающее, ничего не удаляет */
-window.syncMergeDeep=function(a,b){
+window.syncMergeDeep=function(a,b,preferB){
   if(Array.isArray(a)||Array.isArray(b)){
     if(!Array.isArray(a)) return b;
     if(!Array.isArray(b)) return a;
     const out=a.slice();
-    const ids=new Set(a.map(x=>x&&x.id).filter(Boolean));
     const bodies=new Set(a.map(x=>{try{return JSON.stringify(x)}catch(e){return ''}}));
     b.forEach(x=>{
-      if(x&&x.id){
-        let at=-1;
-        for(let i2=0;i2<out.length;i2++){ if(out[i2]&&out[i2].id===x.id){ at=i2; break } }
-        if(at<0){ out.push(x); ids.add(x.id) }
-        else {
-          /* запись есть с обеих сторон — берём ту, которую правили позже.
-             именно из-за отсутствия этого правила галочки не переезжали */
-          const mine=out[at];
-          const lu=Number(mine&&mine.u||0), ru=Number(x.u||0);
-          if(ru>lu) out[at]=x;
-          else if(ru===lu&&ru>0) out[at]=Object.assign({},x,mine);
-        }
-      } else {
+      let at=-1;
+      if(x&&x.id){ for(let i2=0;i2<out.length;i2++){ if(out[i2]&&out[i2].id===x.id){ at=i2; break } } }
+      if(at<0){
         let sig=''; try{ sig=JSON.stringify(x) }catch(e){}
         if(!bodies.has(sig)){ out.push(x); bodies.add(sig) }
+      } else {
+        /* запись есть с обеих сторон — берём ту, которую правили позже.
+           если отметок времени нет, решает то, чья копия новее целиком */
+        const mine=out[at];
+        const lu=Number(mine&&mine.u||0), ru=Number(x.u||0);
+        if(ru>lu) out[at]=x;
+        else if(ru===lu){
+          if(ru>0) out[at]=Object.assign({},x,mine);
+          else if(preferB) out[at]=window.syncMergeDeep(mine,x,preferB);
+        }
       }
     });
     return out;
   }
   if(a&&b&&typeof a==='object'&&typeof b==='object'){
     const out=Object.assign({},a);
-    Object.keys(b).forEach(k=>{ out[k]=(k in a)?window.syncMergeDeep(a[k],b[k]):b[k] });
+    Object.keys(b).forEach(k=>{ out[k]=(k in a)?window.syncMergeDeep(a[k],b[k],preferB):b[k] });
     return out;
   }
+  if(preferB) return (b===undefined ? a : b);
   if(a===undefined||a===null||a==='') return b;
   return a;
 };
+
+/* ДЕНЬ ЦЕЛИКОМ. итоги дня хранятся без отметок времени, поэтому раньше
+   «своя» сторона побеждала даже будучи пустой — и день приезжал наполовину.
+   теперь побеждает та копия, которую правили позже, а пустое не затирает заполненное */
+function syncMergeDay(local,cloud,cloudNewer){
+  if(!local||typeof local!=='object') return cloud||local;
+  if(!cloud||typeof cloud!=='object') return local;
+  const nw=cloudNewer?cloud:local, od=cloudNewer?local:cloud;
+  const out=Object.assign({},od,nw);
+  Object.keys(od).forEach(k=>{
+    const nv=nw[k], ov=od[k];
+    if(k==='closed'){ out[k]=!!(nv||ov); return }   /* закрытый день не открывается обратно */
+    if(Array.isArray(ov)){
+      const arr=Array.isArray(nv)?nv.slice():[];
+      for(let i=0;i<ov.length;i++){
+        const cur=arr[i];
+        if(cur===undefined||cur===null||cur==='') arr[i]=ov[i];
+      }
+      out[k]=arr; return;
+    }
+    if(nv===undefined||nv===null||nv===''){
+      if(!(ov===undefined||ov===null||ov==='')) out[k]=ov;
+    }
+  });
+  return out;
+}
+function syncMergeDays(local,cloud,cloudNewer){
+  const a=(local&&typeof local==='object'&&!Array.isArray(local))?local:{};
+  const b=(cloud&&typeof cloud==='object'&&!Array.isArray(cloud))?cloud:{};
+  const out=Object.assign({},a);
+  Object.keys(b).forEach(k=>{
+    if(/^\d{4}-\d{2}-\d{2}/.test(k)) out[k]=syncMergeDay(a[k],b[k],cloudNewer);
+    else if(!(k in a)) out[k]=b[k];
+  });
+  return out;
+}
 
 /* «12.11 в 14:22» */
 function syncWhen(ts){
@@ -9480,6 +9516,14 @@ async function syncPeekData(E){
     } else { __peer={n:0,ts:0,device:''} }
   }catch(e){ if(!__peer) __peer={n:null,ts:0,device:'',err:String(e.message||e)} }
   return __peer;
+}
+/* что именно запущено: версия, приложение это или браузер, какой адрес.
+   без этого строки было не отличить приложение от вкладки */
+function syncEnv(){
+  const app=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone;
+  const c=window.CloudSync, e=(c&&c.info)?c.info():null;
+  return 'версия 13 · '+(app?'приложение':'браузер')+' · '+location.hostname+
+         ' · движок '+(e&&e.configured?'облако':'нет');
 }
 async function syncPeek(force){
   const E=syncEngine();
@@ -9535,6 +9579,7 @@ function renderSyncBox(){
       <button class="btn ghost small" onclick="syncOut()">выйти</button>
     </div>
     ${s.error?`<p class="xs" style="margin-top:8px;color:#E0A99B">${esc(s.error)}</p>`:''}
+    <p class="xs muted" style="margin-top:5px;opacity:.6">${esc(syncEnv())}</p>
 
     <div class="sync-cmp">
       <div class="sync-tile">
@@ -9556,6 +9601,8 @@ function renderSyncBox(){
 
     <div class="sync-more">
       <button class="lnk" onclick="syncRefreshPeer()">посмотреть облако ещё раз</button>
+      <span class="dot">·</span>
+      <button class="lnk" onclick="forceAppUpdate()">обновить приложение</button>
       <span class="dot">·</span>
       <button class="lnk" onclick="syncReplaceCloud()">заменить облако этим устройством</button>
       <span class="dot">·</span>
@@ -9697,7 +9744,10 @@ window.syncApplyRaw=function(raw){
        Замена целиком только по явной кнопке (window.__syncMode='replace') */
     if(window.__syncMode!=='replace'){
       const before=syncCount(S);
-      const merged=window.syncMergeDeep(JSON.parse(JSON.stringify(S)),data);
+      const cloudNewer = Number(keep||0) > Number(S._ts||0);
+      const merged=window.syncMergeDeep(JSON.parse(JSON.stringify(S)),data,cloudNewer);
+      /* дни и итоги склеиваем отдельно — по правилу «новее побеждает, пустое не затирает» */
+      SYNC_DAYS.forEach(k=>{ merged[k]=syncMergeDays(S[k],data[k],cloudNewer) });
       merged._del=syncMergeDel(S._del,data._del);
       merged._ts=Math.max(Number(S._ts||0),Number(keep||0));
       if(syncCount(merged)>before) merged._ts=Date.now();
@@ -10185,57 +10235,37 @@ save();
 (function(){
   if(!('serviceWorker' in navigator)) return;
   if(location.protocol!=='https:' && location.hostname!=='localhost' && location.hostname!=='127.0.0.1') return;
+
+  /* после смены версии перезапускаемся ОДИН раз, иначе приложение
+     остаётся на старом коде и правки не уходят в облако */
+  var done=false;
+  try{ done = sessionStorage.getItem('vi_sw_reload')==='1' }catch(e){}
+  navigator.serviceWorker.addEventListener('controllerchange', function(){
+    if(done) return;
+    try{ sessionStorage.setItem('vi_sw_reload','1') }catch(e){}
+    location.reload();
+  });
+
   window.addEventListener('load', function(){
     navigator.serviceWorker.register('./service-worker.js', {scope:'./'}).then(function(reg){
-      reg.addEventListener('updatefound', function(){
-        const w=reg.installing; if(!w) return;
-        w.addEventListener('statechange', function(){
-          if(w.state==='installed' && navigator.serviceWorker.controller){
-            w.postMessage('SKIP_WAITING');
-            toast('кабинет обновлён — откроется само при перезапуске');
-          }
-        });
-      });
+      try{ reg.update() }catch(e){}
+      setInterval(function(){ try{ reg.update() }catch(e){} }, 3600000);
     }).catch(function(){});
   });
 })();
+
+/* принудительно сбросить старое приложение и взять свежий код */
+window.forceAppUpdate=function(){
+  var p=(navigator.serviceWorker && navigator.serviceWorker.getRegistrations)?
+        navigator.serviceWorker.getRegistrations():Promise.resolve([]);
+  p.then(function(rs){ return Promise.all((rs||[]).map(function(r){ return r.unregister() }) ) })
+   .then(function(){ return (window.caches&&caches.keys)?caches.keys():[] })
+   .then(function(ks){ return Promise.all((ks||[]).map(function(k){ return caches.delete(k) })) })
+   .then(function(){ try{ sessionStorage.removeItem('vi_sw_reload') }catch(e){} location.reload(true) })
+   .catch(function(){ location.reload() });
+};
 </script>
 
-<script>
-/* ---------- офлайн-режим: регистрация service worker ---------- */
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', function () {
-    navigator.serviceWorker.register('service-worker.js', { scope: './' })
-      .then(function (r) {
-        // если нашлась новая версия — тихо активируем
-        r.addEventListener('updatefound', function () {
-          var w = r.installing;
-          if (!w) return;
-          w.addEventListener('statechange', function () {
-            if (w.state === 'installed' && navigator.serviceWorker.controller) {
-              try { w.postMessage('skip-waiting'); } catch (e) {}
-            }
-          });
-        });
-      })
-      .catch(function () { /* офлайн не обязателен: кабинет работает и так */ });
-  });
-}
-</script>
+
 </body>
 </html>
-
-) {
-            if (w.state === 'installed' && navigator.serviceWorker.controller) {
-              try { w.postMessage('skip-waiting'); } catch (e) {}
-            }
-          });
-        });
-      })
-      .catch(function () { /* офлайн не обязателен: кабинет работает и так */ });
-  });
-}
-</script>
-</body>
-</html>
-

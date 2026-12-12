@@ -10,7 +10,7 @@
      иначе синхронизация получит устаревший ответ.
    ========================================================================== */
 
-const VERSION = 'vi-cabinet-v7';   /* поднята, чтобы телефоны сбросили старый кэш и взяли новые файлы */
+const VERSION = 'vi-cabinet-v13';   /* поднята, чтобы телефоны сбросили старый кэш и взяли новые файлы */
 const CORE = `vi-core-${VERSION}`;
 const RUNTIME = `vi-run-${VERSION}`;
 
@@ -137,10 +137,25 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  /* остальной свой сайт: отдаём из кеша, в фоне обновляем */
+  /* свой сайт: картинки и шрифты — из кеша, КОД (js) — сначала сеть.
+     Раньше js тоже брался из кеша: после заливки новой версии браузер
+     продолжал работать по старому облаку, и число «в облаке» не появлялось. */
   if (url.origin === self.location.origin) {
+    const isCode = /\.js($|\?)/.test(url.pathname);
     e.respondWith((async () => {
       const cache = await caches.open(RUNTIME);
+      if (isCode) {
+        try {
+          const res = await fetch(req);
+          if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
+          return res;
+        } catch (_) {
+          const hit = await cache.match(req);
+          if (hit) return hit;
+          const core = await caches.open(CORE);
+          return (await core.match(req)) || Response.error();
+        }
+      }
       const hit = await cache.match(req);
       const net = fetch(req).then((res) => {
         if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
