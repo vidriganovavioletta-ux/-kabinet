@@ -3730,7 +3730,7 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
     </div>
     <p class="small muted" style="margin-top:8px">Телефон и компьютер хранят записи <b>отдельно</b> — браузер не передаёт их между устройствами сам. Ниже перенос в один тап.</p>
     <p class="xs muted" id="dataStamp" style="margin-top:6px"></p>
-    <p class="xs muted" id="appVer" style="margin-top:4px;opacity:.5">версия 18 · защита данных — если этой строки нет, файл не обновился</p>
+    <p class="xs muted" id="appVer" style="margin-top:4px;opacity:.5">версия 19 · защита данных — если этой строки нет, файл не обновился</p>
     <div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">
       <button class="btn" onclick="exportData()">⤓ экспорт в файл</button>
       <button class="btn ghost" onclick="document.getElementById('importFile').click()">⤒ импорт</button>
@@ -4409,10 +4409,10 @@ select option:checked{background:#2A5246;color:var(--gold-strong)}
     <span class="opill" id="oraclePill">карточка дня</span>
   </div>
 </div>
-<script src="photos-config.js?v=14"></script>
-<script src="cloud.js?v=14"></script>
-<script src="sync-config.js?v=14"></script>
-<script src="sync.js?v=14"></script>
+<script src="photos-config.js?v=19"></script>
+<script src="cloud.js?v=19"></script>
+<script src="sync-config.js?v=19"></script>
+<script src="sync.js?v=19"></script>
 <script>
 /* ============ базовое ============ */
 const LS='vi_kabinet_v2';
@@ -4627,20 +4627,23 @@ function saveTrackDeletes(prev,cur){
   });
 }
 function save(){
+  let ch=false;
   try{
     saveTrackDeletes(save._prev||null,S);
     syncPruneDel(S);
     saveStampTouched(save._prev||null,S);
     const o=Object.assign({},S);delete o._ts;
     const h=JSON.stringify(o);
-    const ch=h!==save._h;
+    ch=h!==save._h;
     if(ch){save._h=h;S._ts=Date.now()}
     save._prev=JSON.parse(h);
     localStorage.setItem(LS,JSON.stringify(S));
     save._fail=0;try{var _b2=document.getElementById('saveBanner');if(_b2)_b2.style.display='none'}catch(_){}
-    if(ch&&window.syncDirty)window.syncDirty();
   }catch(e){save._fail=1;try{toast('⚠️ Не сохраняется — нажми «данные» → «экспорт в файл»')}catch(_){}
     try{var _b=document.getElementById('saveBanner');if(_b)_b.style.display='block'}catch(_){}}
+  /* В ОБЛАКО ОТПРАВЛЯЕМ ВСЕГДА, даже если локальное хранилище переполнено:
+     раньше вызов стоял внутри try и при ошибке записи правка не уходила никуда */
+  if(ch&&window.syncDirty){ try{ window.syncDirty(); }catch(e){} }
 }
 
 /* ---- вложения: файлы лежат в IndexedDB, поэтому 5 МБ localStorage их не режут ---- */
@@ -9698,6 +9701,8 @@ function renderSyncBox(){
     </div>
 
     <button class="btn small" style="width:100%;margin-top:10px" onclick="syncMergeNow()">⇅ объединить</button>
+    <button class="btn ghost small" style="width:100%;margin-top:6px" onclick="syncDoctor()">🩺 проверить синхронизацию</button>
+    <div id="syncDoctor" class="xs" style="margin-top:8px;display:none;line-height:1.65"></div>
     <p class="xs muted" style="margin-top:6px">Склеит обе копии: останется всё, что есть здесь, и всё, что есть в облаке. Ничего не пропадёт.</p>
 
     <div class="sync-more">
@@ -9763,6 +9768,28 @@ function syncMsg(text, bad){
   const el=$('#syncMsg');
   if(el){ el.textContent=String(text||''); el.style.color = bad ? '#E0A99B' : ''; }
   if(bad) toast(String(text||''));
+}
+
+/* пошаговая самопроверка: показывает, на каком шаге синхронизация ломается */
+async function syncDoctor(){
+  const box=$('#syncDoctor'); if(!box) return;
+  box.style.display='block';
+  box.innerHTML='<span class="muted">проверяю…</span>';
+  const E=syncEngine();
+  let lines=[];
+  try{
+    if(E && typeof E.doctor==='function'){
+      lines = await E.doctor();
+    }else{
+      lines = [{ok:false,t:'движок синхронизации не загрузился — обнови страницу (Ctrl+Shift+R) или залей файлы cloud.js и photos-config.js'}];
+    }
+  }catch(e){
+    lines = [{ok:false,t:'ошибка проверки: '+String((e&&e.message)||e)}];
+  }
+  box.innerHTML = lines.map(function(l){
+    const col = l.ok ? '#B9D38E' : '#E0A99B';
+    return '<div style="color:'+col+';margin-bottom:3px">'+(l.ok?'✓':'✗')+' '+esc(l.t)+'</div>';
+  }).join('') + '<div class="muted" style="margin-top:6px;opacity:.75">проверь на обоих устройствах — сравнение покажет, где обрыв</div>';
 }
 
 async function syncAuth(mode){
