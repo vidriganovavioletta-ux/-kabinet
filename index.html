@@ -3638,7 +3638,7 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
     </div>
     <p class="small muted" style="margin-top:8px">Телефон и компьютер хранят записи <b>отдельно</b> — браузер не передаёт их между устройствами сам. Ниже перенос в один тап.</p>
     <p class="xs muted" id="dataStamp" style="margin-top:6px"></p>
-    <p class="xs muted" id="appVer" style="margin-top:4px;opacity:.5">версия 14 — если этой строки нет, файл не обновился</p>
+    <p class="xs muted" id="appVer" style="margin-top:4px;opacity:.5">версия 15 · защита данных — если этой строки нет, файл не обновился</p>
     <div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">
       <button class="btn" onclick="exportData()">⤓ экспорт в файл</button>
       <button class="btn ghost" onclick="document.getElementById('importFile').click()">⤒ импорт</button>
@@ -4545,8 +4545,10 @@ function save(){
     if(ch){save._h=h;S._ts=Date.now()}
     save._prev=JSON.parse(h);
     localStorage.setItem(LS,JSON.stringify(S));
+    save._fail=0;try{var _b2=document.getElementById('saveBanner');if(_b2)_b2.style.display='none'}catch(_){}
     if(ch&&window.syncDirty)window.syncDirty();
-  }catch(e){if(!save._warned){save._warned=1;toast('Память браузера заполнена — сделай экспорт и удали лишние фото')}}
+  }catch(e){save._fail=1;try{toast('⚠️ Не сохраняется — нажми «данные» → «экспорт в файл»')}catch(_){}
+    try{var _b=document.getElementById('saveBanner');if(_b)_b.style.display='block'}catch(_){}}
 }
 
 /* ---- вложения: файлы лежат в IndexedDB, поэтому 5 МБ localStorage их не режут ---- */
@@ -9280,6 +9282,7 @@ async function importData(input){
   if(!confirm('Загрузить данные из файла «'+f.name+'»?\n\nЗаписи, которые сейчас в этом браузере, будут заменены содержимым файла.')){input.value='';return}
   let txt; try{txt=await f.text()}catch(e){return toast('Не получилось прочитать файл')}
   input.value='';
+  try{localStorage.setItem(LS+'_before_import',localStorage.getItem(LS)||'')}catch(e){}
   try{S=Object.assign(seed(),JSON.parse(txt))}
   catch(e){return toast('Не получилось прочитать файл')}
   const slots=[];
@@ -9302,6 +9305,7 @@ async function importData(input){
 }
 function resetAll(){
   if(!confirm('Сбросить все данные и начать заново?'))return;
+  try{localStorage.setItem(LS+'_before_reset',localStorage.getItem(LS)||'')}catch(e){}
   localStorage.removeItem(LS); S=seed(); save(); render(); toast('Начали заново');
 }
 async function packState(){
@@ -10225,7 +10229,19 @@ function closeOracle(){
   }
 })();
 buildNav();
-S=purgeDemo(S); save();
+/* v15: просим браузер не выселять данные и держим суточную копию в отдельном ключе */
+try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+try{
+  var _bkKey=LS+'_day_'+iso();
+  if(!localStorage.getItem(_bkKey)){
+    var _prev=localStorage.getItem(LS);
+    if(_prev) localStorage.setItem(_bkKey,_prev);
+    var _bkKeys=Object.keys(localStorage).filter(function(k){return k.indexOf(LS+'_day_')===0}).sort();
+    while(_bkKeys.length>3){ try{localStorage.removeItem(_bkKeys.shift())}catch(e){} }
+  }
+}catch(e){}
+/* v15: purgeDemo() отключён — он удалял личные записи по совпадению названий */
+save();
 $('#horizonTabs').addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b)return;
   $$('#horizonTabs button').forEach(x=>x.classList.toggle('on',x===b));
@@ -10289,5 +10305,6 @@ window.forceAppUpdate=function(){
 </script>
 
 
+<div id="saveBanner" style="display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:99999;background:#B3261E;color:#fff;padding:12px 14px;border-radius:14px;font:600 14px/1.35 system-ui;box-shadow:0 8px 24px rgba(0,0,0,.35);text-align:center">⚠️ Записи не сохраняются. Нажми «данные» → «экспорт в файл»</div>
 </body>
 </html>
