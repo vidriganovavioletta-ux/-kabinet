@@ -3638,7 +3638,7 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
     </div>
     <p class="small muted" style="margin-top:8px">Телефон и компьютер хранят записи <b>отдельно</b> — браузер не передаёт их между устройствами сам. Ниже перенос в один тап.</p>
     <p class="xs muted" id="dataStamp" style="margin-top:6px"></p>
-    <p class="xs muted" id="appVer" style="margin-top:4px;opacity:.5">версия 15 · защита данных — если этой строки нет, файл не обновился</p>
+    <p class="xs muted" id="appVer" style="margin-top:4px;opacity:.5">версия 16 · защита данных — если этой строки нет, файл не обновился</p>
     <div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">
       <button class="btn" onclick="exportData()">⤓ экспорт в файл</button>
       <button class="btn ghost" onclick="document.getElementById('importFile').click()">⤒ импорт</button>
@@ -10306,5 +10306,15 @@ window.forceAppUpdate=function(){
 
 
 <div id="saveBanner" style="display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:99999;background:#B3261E;color:#fff;padding:12px 14px;border-radius:14px;font:600 14px/1.35 system-ui;box-shadow:0 8px 24px rgba(0,0,0,.35);text-align:center">⚠️ Записи не сохраняются. Нажми «данные» → «экспорт в файл»</div>
+<style id="fix-lists">
+/* v16: строки списков не должны выезжать за карточку из-за длинного текста */
+.list{grid-template-columns:minmax(0,1fr)}
+.item{min-width:0;max-width:100%}
+.item .t{min-width:0;overflow:hidden}
+.item .t b{overflow-wrap:anywhere}
+#monthGoals .item,#mTodoList .item,#monthDates .item{align-items:flex-start}
+#monthGoals .item .t b,#mTodoList .item .t b{white-space:normal;line-height:1.4}
+#monthGoals .item .t,#mTodoList .item .t{padding-top:2px}
+</style>
 </body>
 </html>
