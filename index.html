@@ -3638,7 +3638,7 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
     </div>
     <p class="small muted" style="margin-top:8px">Телефон и компьютер хранят записи <b>отдельно</b> — браузер не передаёт их между устройствами сам. Ниже перенос в один тап.</p>
     <p class="xs muted" id="dataStamp" style="margin-top:6px"></p>
-    <p class="xs muted" id="appVer" style="margin-top:4px;opacity:.5">версия 13 — если этой строки нет, файл не обновился</p>
+    <p class="xs muted" id="appVer" style="margin-top:4px;opacity:.5">версия 14 — если этой строки нет, файл не обновился</p>
     <div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">
       <button class="btn" onclick="exportData()">⤓ экспорт в файл</button>
       <button class="btn ghost" onclick="document.getElementById('importFile').click()">⤒ импорт</button>
@@ -4317,10 +4317,10 @@ select option:checked{background:#2A5246;color:var(--gold-strong)}
     <span class="opill" id="oraclePill">карточка дня</span>
   </div>
 </div>
-<script src="photos-config.js?v=13"></script>
-<script src="cloud.js?v=13"></script>
-<script src="sync-config.js?v=13"></script>
-<script src="sync.js?v=13"></script>
+<script src="photos-config.js?v=14"></script>
+<script src="cloud.js?v=14"></script>
+<script src="sync-config.js?v=14"></script>
+<script src="sync.js?v=14"></script>
 <script>
 /* ============ базовое ============ */
 const LS='vi_kabinet_v2';
@@ -4537,6 +4537,7 @@ function saveTrackDeletes(prev,cur){
 function save(){
   try{
     saveTrackDeletes(save._prev||null,S);
+    syncPruneDel(S);
     saveStampTouched(save._prev||null,S);
     const o=Object.assign({},S);delete o._ts;
     const h=JSON.stringify(o);
@@ -9522,7 +9523,7 @@ async function syncPeekData(E){
 function syncEnv(){
   const app=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone;
   const c=window.CloudSync, e=(c&&c.info)?c.info():null;
-  return 'версия 13 · '+(app?'приложение':'браузер')+' · '+location.hostname+
+  return 'версия 14 · '+(app?'приложение':'браузер')+' · '+location.hostname+
          ' · движок '+(e&&e.configured?'облако':'нет');
 }
 async function syncPeek(force){
@@ -9580,6 +9581,10 @@ function renderSyncBox(){
     </div>
     ${s.error?`<p class="xs" style="margin-top:8px;color:#E0A99B">${esc(s.error)}</p>`:''}
     <p class="xs muted" style="margin-top:5px;opacity:.6">${esc(syncEnv())}</p>
+    ${(()=>{
+      let k=0; try{ k=(window.CloudSync&&CloudSync.clockSkew)?CloudSync.clockSkew():0 }catch(e){}
+      return k>300000?`<p class="xs" style="margin-top:5px;color:#E0A99B">часы этого устройства спешат на ${Math.round(k/60000)} мин — выровняй время, иначе правки могут отставать</p>`:'';
+    })()}
 
     <div class="sync-cmp">
       <div class="sync-tile">
@@ -9719,6 +9724,23 @@ function syncMergeDel(a,b){
   });
   return out;
 }
+/* метки удаления копятся вечно. держим полгода — этого хватает, чтобы
+   устройство, лежавшее без сети, успело узнать об удалении, но список не растёт */
+function syncPruneDel(obj){
+  if(!obj||typeof obj!=='object') return obj;
+  const d=obj._del; if(!d||typeof d!=='object') return obj;
+  const limit=Date.now()-180*24*3600*1000;
+  let removed=0;
+  Object.keys(d).forEach(k=>{
+    const m=d[k]; if(!m||typeof m!=='object') return;
+    Object.keys(m).forEach(id=>{
+      if(Number(m[id]||0) < limit){ delete m[id]; removed++ }
+    });
+    if(!Object.keys(m).length) delete d[k];
+  });
+  return obj;
+}
+
 function syncDropDeleted(obj){
   if(!obj||typeof obj!=='object'||!obj._del) return obj;
   const d=obj._del;

@@ -23,6 +23,10 @@
 
   var ses = null, status = ON ? 'idle' : 'off', err = '';
   var lastSync = 0, applying = false, pushTimer = null, pollTimer = null;
+  /* самое позднее время, которое мы видели в облаке. служит точкой опоры,
+     если на устройстве сбиты часы: иначе «будущее» устройство навсегда
+     считается самым свежим и правки второго устройства не применяются */
+  var cloudMaxTs = 0, clockSkew = 0;
   var subs = [];
 
   function now(){ return Date.now(); }
@@ -105,6 +109,7 @@
     if(/Password should be at least/i.test(m)) return 'пароль короткий — нужно минимум 6 знаков';
     if(/Email not confirmed/i.test(m)) return 'почта не подтверждена — в настройках Supabase отключи подтверждение писем';
     if(/rate limit|too many/i.test(m)) return 'слишком много попыток — подожди минуту';
+    if(/permission denied for table/i.test(m)) return 'сервер не разрешает запись в таблицу — нужен один раз SQL в Supabase (см. инструкцию)';
     if(/permission denied/i.test(m)) return 'у таблицы нет прав — запусти в SQL Editor строки с GRANT из инструкции';
     if(/Could not find the table|42P01/i.test(m)) return 'таблица не создана — запусти SQL из инструкции';
     if(/Failed to fetch|NetworkError/i.test(m)) return 'нет связи с сервером';
@@ -180,6 +185,13 @@
     if(applying) return Promise.resolve(false);
     var raw = window.syncGetRaw ? window.syncGetRaw() : '';
     var ts  = (window.syncLocalTs && window.syncLocalTs()) || now();
+    /* если часы устройства убежали вперёд, не пускаем их «в будущее»:
+       иначе второе устройство никогда не догонит и будет вечно проигрывать */
+    if(cloudMaxTs && ts > cloudMaxTs + 300000){
+      clockSkew = ts - cloudMaxTs;
+      ts = cloudMaxTs + 300000;
+    }
+    if(ts > cloudMaxTs) cloudMaxTs = ts;
     var uid = jwtSub(ses.access_token);
     if(!uid) return Promise.reject(new Error('нужно войти заново'));
     return freshToken().then(function(s){
@@ -219,22 +231,35 @@
     if(typeof window.syncApplyRaw !== 'function') return Promise.resolve(false);
     var uid = jwtSub(ses.access_token);
     return freshToken().then(function(s){
-      return api('/rest/v1/cabinets?select=state,ts,device&user_id=eq.' + encodeURIComponent(uid),
-                 { headers: authHeaders(s) });
-    }).then(function(r){
-      if(!r.ok) throw new Error(authError(r.body));
-      /* сервер ответил — значит сверка состоялась, даже если применять нечего */
-      markSynced();
-      if(status !== 'connecting') setStatus('on');
-      var row = (r.body && r.body[0]) || null;
-      if(!row || !row.state) return false;
-      var remoteTs = Number(row.ts || 0);
-      var seen = markerFor(uid);
-      /* применяем всё, чего ещё не видели. раньше здесь стояло сравнение
-         с местным временем — из-за него чужие правки не доезжали, если
-         это устройство что-то записало последним */
-      if(remoteTs && remoteTs <= seen) return false;
-      return applyRemote(row.state, remoteTs);
+      /* ШАГ 1: спрашиваем только время — это несколько байт.
+         Раньше здесь каждые 30 секунд скачивалось ВСЁ состояние целиком:
+         при крупном кабинете это десятки мегабайт мобильного трафика в час,
+         хотя в 99 случаях из 100 ничего нового нет. */
+      return api('/rest/v1/cabinets?select=ts&user_id=eq.' + encodeURIComponent(uid),
+                 { headers: authHeaders(s) })
+        .then(function(r){
+          if(!r.ok) throw new Error(authError(r.body));
+          /* сервер ответил — сверка состоялась, даже если тянуть нечего */
+          markSynced();
+          if(status !== 'connecting' && status !== 'error') setStatus('on');
+          var tiny = (r.body && r.body[0]) || null;
+          if(!tiny) return false;
+          var remoteTs = Number(tiny.ts || 0);
+          if(remoteTs > cloudMaxTs) cloudMaxTs = remoteTs;
+          var seen = markerFor(uid);
+          if(remoteTs && remoteTs <= seen) return false;
+          /* ШАГ 2: время новее — вот теперь качаем данные */
+          return api('/rest/v1/cabinets?select=state,ts,device&user_id=eq.' + encodeURIComponent(uid),
+                     { headers: authHeaders(s) })
+            .then(function(r2){
+              if(!r2.ok) throw new Error(authError(r2.body));
+              var row = (r2.body && r2.body[0]) || null;
+              if(!row || !row.state) return false;
+              var ts2 = Number(row.ts || 0);
+              if(ts2 && ts2 <= markerFor(uid)) return false;
+              return applyRemote(row.state, ts2);
+            });
+        });
     });
   }
 
@@ -268,7 +293,14 @@
   function backupLocal(){
     try{
       var raw = window.syncGetRaw ? window.syncGetRaw() : '';
-      if(raw && raw.length > 40) localStorage.setItem(BACK, JSON.stringify({ raw: raw, at: now() }));
+      if(!raw || raw.length <= 40) return;
+      var list = [];
+      try{ list = JSON.parse(localStorage.getItem(BACK) || '[]') }catch(e){ list = [] }
+      if(!Array.isArray(list)) list = [];            /* старый формат — начинаем заново */
+      if(list[0] && list[0].raw === raw) return;      /* не дублируем одно и то же */
+      list.unshift({ raw: raw, at: now() });
+      list = list.slice(0, 3);                        /* три последние копии */
+      localStorage.setItem(BACK, JSON.stringify(list));
     }catch(e){}
   }
   function hasBackup(){
@@ -276,7 +308,11 @@
   }
   function restoreBackup(){
     var raw;
-    try{ raw = JSON.parse(localStorage.getItem(BACK) || 'null'); }catch(e){ raw = null; }
+    try{
+      raw = JSON.parse(localStorage.getItem(BACK) || 'null');
+      /* теперь хранятся три копии — берём самую свежую */
+      if(Array.isArray(raw)) raw = raw[0] || null;
+    }catch(e){ raw = null; }
     if(!raw || !raw.raw) return Promise.reject(new Error('резерва нет'));
     window.syncApplyRaw(raw.raw);
     return push().then(function(){ return true; });
@@ -324,12 +360,34 @@
     setTimeout(function(){ if(!ses) return; startPolling(); pull().catch(failQuiet); }, 1500);
   }
 
+  /* ждём, пока применится чужое. отправка во время применения молча
+     отменялась — из-за этого правки «не уходили» */
+  function waitIdle(n){
+    n = n || 0;
+    if(!applying) return Promise.resolve(true);
+    if(n > 15) return Promise.resolve(true);
+    return new Promise(function(r){ setTimeout(r, 120); }).then(function(){ return waitIdle(n+1); });
+  }
+
   function noteDirty(){
     if(!ON || !ses) return;
+    /* во время применения чужих данных не отправляем, но правку НЕ ТЕРЯЕМ —
+       откладываем и вернёмся к ней */
+    if(window.__syncQuiet){
+      if(pushTimer) clearTimeout(pushTimer);
+      pushTimer = setTimeout(function(){ pushTimer = null; noteDirty(); }, 1300);
+      return;
+    }
     if(pushTimer) clearTimeout(pushTimer);
     pushTimer = setTimeout(function(){
       pushTimer = null;
-      push().catch(function(e){ setStatus('error', String(e.message || e)); });
+      /* СНАЧАЛА ЧИТАЕМ, ПОТОМ ПИШЕМ.
+         Раньше отправка шла вслепую: если за это время на другом устройстве
+         что-то изменили, его правка затиралась в облаке нашим состоянием. */
+      pull().catch(function(){ return false; })
+        .then(function(){ return waitIdle(0); })
+        .then(function(){ return push(); })
+        .catch(function(e){ setStatus('error', String(e.message || e)); });
     }, 1400);
   }
 
@@ -370,6 +428,7 @@
     download: function(){ return manual(pull); },
     restoreBackup: restoreBackup,
     hasBackup: hasBackup,
-    peek: peek
+    peek: peek,
+    clockSkew: function(){ return clockSkew; }
   };
 })();
