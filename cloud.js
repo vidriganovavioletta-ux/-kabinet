@@ -10,6 +10,9 @@
 (function () {
   'use strict';
 
+  /* номер версии — чтобы страница могла отличить свежий файл от старой копии в кэше */
+  window.__CLOUD_VERSION = 'cloud-v20-2026-12-12';
+
   var cfg = window.PHOTO_STORAGE || null;
   var FB  = window.FIREBASE_CONFIG || null;
   var ON  = !!(cfg && cfg.url && cfg.key && !(FB && FB.apiKey));
@@ -91,13 +94,40 @@
       'apikey': KEY,
       'Content-Type': 'application/json'
     }, opt.headers || {});
-    return fetch(BASE + path, opt).then(function(r){
-      return r.text().then(function(t){
-        var b = null;
-        try{ b = t ? JSON.parse(t) : null; }catch(e){ b = { raw: t }; }
-        return { ok: r.ok, code: r.status, body: b };
+    var url = BASE + path;
+    function once(ms){
+      return new Promise(function(resolve, reject){
+        var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        var done = false;
+        var timer = setTimeout(function(){
+          if(done) return;
+          done = true;
+          try{ if(ctl) ctl.abort(); }catch(e){}
+          reject(new Error('сеть не ответила за ' + Math.round(ms/1000) + ' с'));
+        }, ms);
+        var o = {};
+        for(var k in opt){ if(k !== 'signal') o[k] = opt[k]; }
+        if(ctl) o.signal = ctl.signal;
+        fetch(url, o).then(function(r){
+          return r.text().then(function(t){
+            if(done) return;
+            done = true;
+            clearTimeout(timer);
+            var b = null;
+            try{ b = t ? JSON.parse(t) : null; }catch(e){ b = { raw: t }; }
+            resolve({ ok: r.ok, code: r.status, body: b });
+          });
+        }).catch(function(e){
+          if(done) return;
+          done = true;
+          clearTimeout(timer);
+          reject(e);
+        });
       });
-    });
+    }
+    /* первый заход 8 с, если оборвалось — ещё один, до 20 с.
+       Раньше таймаута не было: если сеть виснет, кнопка молчит вечно. */
+    return once(8000).catch(function(){ return once(20000); });
   }
 
   function authError(b){
@@ -187,10 +217,14 @@
     var ts  = (window.syncLocalTs && window.syncLocalTs()) || now();
     /* если часы устройства убежали вперёд, не пускаем их «в будущее»:
        иначе второе устройство никогда не догонит и будет вечно проигрывать */
-    if(cloudMaxTs && ts > cloudMaxTs + 300000){
-      clockSkew = ts - cloudMaxTs;
-      ts = cloudMaxTs + 300000;
-    }
+    /* ЧАСЫ УСТРОЙСТВА ВПЕРЕДИ: запоминаем расхождение, но в облако пишем реальное
+       время. Раньше сюда прибавлялось 5 минут — отметка уезжала в будущее, и второе
+       устройство переставало принимать правки насовсем. */
+    var real = now();
+    if(ts > real + 60000){ clockSkew = ts - real; ts = real; }
+    /* ОТМЕТКА ДОЛЖНА СТРОГО РАСТИ. Сравнение в pull() идёт по «больше»:
+       если записать то же или меньшее значение, второе устройство новость не заметит. */
+    if(cloudMaxTs && ts <= cloudMaxTs) ts = cloudMaxTs + 1;
     if(ts > cloudMaxTs) cloudMaxTs = ts;
     var uid = jwtSub(ses.access_token);
     if(!uid) return Promise.reject(new Error('нужно войти заново'));
@@ -225,7 +259,7 @@
     });
   }
 
-  function pull(){
+  function pull(force){
     if(!ses) return Promise.resolve(false);
     /* приложение ещё не готово принимать данные — подождём следующего круга */
     if(typeof window.syncApplyRaw !== 'function') return Promise.resolve(false);
@@ -247,7 +281,12 @@
           var remoteTs = Number(tiny.ts || 0);
           if(remoteTs > cloudMaxTs) cloudMaxTs = remoteTs;
           var seen = markerFor(uid);
-          if(remoteTs && remoteTs <= seen) return false;
+          /* МЕТКА ВПЕРЕДИ ОБЛАКА = устройство застряло: раньше такие правки
+             не приезжали уже никогда, а статус при этом показывал «сверено».
+             Теперь лечим сами и в этом же круге читаем данные. */
+          var healed = false;
+          if(remoteTs && seen > remoteTs){ setMarker(remoteTs); seen = remoteTs; healed = true; }
+          if(!force && !healed && remoteTs && remoteTs <= seen) return false;
           /* ШАГ 2: время новее — вот теперь качаем данные */
           return api('/rest/v1/cabinets?select=state,ts,device&user_id=eq.' + encodeURIComponent(uid),
                      { headers: authHeaders(s) })
@@ -256,7 +295,7 @@
               var row = (r2.body && r2.body[0]) || null;
               if(!row || !row.state) return false;
               var ts2 = Number(row.ts || 0);
-              if(ts2 && ts2 <= markerFor(uid)) return false;
+              if(!force && !healed && ts2 && ts2 <= markerFor(uid)) return false;
               return applyRemote(row.state, ts2);
             });
         });
@@ -325,6 +364,53 @@
     }).catch(function(e){
       setStatus('error', String(e.message || e));
       throw e;
+    });
+  }
+
+
+  /* ---------- самопроверка: показывает, на каком шаге всё ломается ---------- */
+  function doctor(){
+    var lines = [];
+    function add(ok, t){ lines.push({ ok: !!ok, t: String(t) }); }
+    return Promise.resolve().then(function(){
+      add(ON, ON ? ('облако настроено: ' + BASE.replace(/^https?:\/\//, ''))
+                 : 'облако не настроено — пусто в photos-config.js');
+      if(!ON) return lines;
+      add(!!ses, ses ? ('вход выполнен: ' + (ses.email || 'аккаунт'))
+                     : 'вход не выполнен — почта или пароль не приняты');
+      if(!ses) return lines;
+      var uid = jwtSub(ses.access_token);
+      add(!!uid, uid ? 'пользователь опознан'
+                     : 'не удалось прочитать пользователя из сессии — войди заново');
+      if(!uid) return lines;
+      var mt = markerFor(uid);
+      return freshToken().then(function(s){
+        return api('/rest/v1/cabinets?select=ts,device&user_id=eq.' + encodeURIComponent(uid),
+                   { headers: authHeaders(s) });
+      }).then(function(r){
+        if(!r.ok){ add(false, 'чтение базы: HTTP ' + r.code + ' — ' + authError(r.body)); return lines; }
+        add(true, 'чтение базы: ок (код ' + r.code + ')');
+        var row = (r.body && r.body[0]) || null;
+        if(!row){
+          add(false, 'в облаке ещё нет записи — она появится после первой правки');
+          return lines;
+        }
+        var rt = Number(row.ts || 0);
+        add(true, 'в облаке запись от ' + (rt ? new Date(rt).toLocaleString('ru-RU') : 'неизвестно')
+              + (row.device ? (' · устройство «' + row.device + '»') : ''));
+        if(mt > rt){
+          add(false, 'метка этого устройства была впереди облака — приём был заблокирован, исправила');
+          setMarker(rt);
+        } else {
+          add(true, 'метка этого устройства в порядке');
+        }
+        var raw = window.syncGetRaw ? window.syncGetRaw() : '';
+        add(true, 'размер записей здесь: ' + Math.round((raw.length || 0) / 1024) + ' КБ');
+        return lines;
+      }).catch(function(e){
+        add(false, 'ошибка: ' + String((e && e.message) || e));
+        return lines;
+      });
     });
   }
 
@@ -411,6 +497,7 @@
   }
 
   window.CloudSync = {
+    version: 'cloud-v20-2026-12-12',
     info: info,
     configure: function(){ ON = true; return true; },
     token: function(){ return ses ? ses.access_token : ''; },
@@ -423,12 +510,13 @@
       if(pollTimer){ clearInterval(pollTimer); pollTimer = null; }
       return signOut();
     },
-    syncNow: function(){ return manual(function(){ return pull().then(function(){ return push(); }); }); },
+    syncNow: function(){ return manual(function(){ return pull(true).then(function(){ return push(); }); }); },
     upload: function(){ return manual(push); },
-    download: function(){ return manual(pull); },
+    download: function(){ return manual(function(){ return pull(true); }); },
     restoreBackup: restoreBackup,
     hasBackup: hasBackup,
     peek: peek,
-    clockSkew: function(){ return clockSkew; }
+    clockSkew: function(){ return clockSkew; },
+    doctor: doctor
   };
 })();

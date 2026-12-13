@@ -4409,10 +4409,11 @@ select option:checked{background:#2A5246;color:var(--gold-strong)}
     <span class="opill" id="oraclePill">карточка дня</span>
   </div>
 </div>
-<script src="photos-config.js?v=19"></script>
-<script src="cloud.js?v=19"></script>
-<script src="sync-config.js?v=19"></script>
-<script src="sync.js?v=19"></script>
+<script>window.__scriptFail=[];</script>
+<script src="photos-config.js?v=20" onerror="window.__scriptFail.push('photos-config.js')"></script>
+<script src="cloud.js?v=21" onerror="window.__scriptFail.push('cloud.js')"></script>
+<script src="sync-config.js?v=20" onerror="window.__scriptFail.push('sync-config.js')"></script>
+<script src="sync.js?v=20" onerror="window.__scriptFail.push('sync.js')"></script>
 <script>
 /* ============ базовое ============ */
 const LS='vi_kabinet_v2';
@@ -9490,7 +9491,7 @@ function openData(){
 
 /* ============ синхронизация: панель ============ */
 const SYNC_COPY={off:'только это устройство',idle:'ожидание первой сверки',connecting:'соединяюсь…',on:'включена',error:'ошибка'};
-function syncEngine(){const c=window.CloudSync,s=window.SyncEngine;if(c&&c.info&&c.info().configured)return c;if(s&&s.info&&s.info().configured)return s;return s||c||null}function syncState(){const e=syncEngine();if(e&&e.info)return e.info();return {configured:false,status:'off'}}
+function syncEngine(){const c=window.CloudSync,s=window.SyncEngine;if(c&&c.info&&c.info().configured)return c;if(s&&s.info&&s.info().configured)return s;return c||s||null}function syncState(){const e=syncEngine();if(e&&e.info)return e.info();return {configured:false,status:'off'}}
 function syncClock(ts){
   if(!ts) return 'ещё не было';
   const d=new Date(ts), n=new Date(), p=x=>String(x).padStart(2,'0');
@@ -9725,12 +9726,16 @@ function renderSyncBox(){
 /* объединить: забрать облачное, склеить, отправить обратно */
 async function syncMergeNow(){
   const E=syncEngine(); if(!E) return;
+  if(window.__syncBusy) return toast('синхронизация уже идёт — подожди');
+  window.__syncBusy=true;
+  toast('загружаю облако…');
   try{
     await E.download();
     await E.upload();
     render(); renderSyncBox(); syncPeek(true);
     toast('объединено — записи с обоих устройств на месте');
-  }catch(e){ toast(String(e.message||e)) }
+  }catch(e){ toast('не получилось: '+String(e.message||e)) }
+  finally{ window.__syncBusy=false }
 }
 
 /* заменить облако записями этого устройства */
@@ -9771,6 +9776,60 @@ function syncMsg(text, bad){
 }
 
 /* пошаговая самопроверка: показывает, на каком шаге синхронизация ломается */
+/* когда движка нет — не гадаем, а проверяем по шагам: что загрузил браузер и что лежит на сервере.
+   Сообщение «обнови страницу» раньше было одно на все случаи жизни и поэтому ничего не объясняло. */
+async function syncEngineAutopsy(){
+  const out=[];
+  const push=(ok,t)=>out.push({ok:!!ok,t:String(t)});
+  const C=window.CloudSync, S=window.SyncEngine;
+  const fail=(window.__scriptFail||[]);
+  const ver=window.__CLOUD_VERSION||'';
+
+  if(!C){
+    push(false, fail.indexOf('cloud.js')>=0
+      ? 'браузер не смог скачать cloud.js — файла нет по адресу рядом с index.html'
+      : 'файл cloud.js не выполнился — внутри ошибка, страница его не получила');
+  }else{
+    push(true,'cloud.js загружен'+(ver?', версия '+ver:', версия без номера — это старая копия'));
+  }
+  if(!window.PHOTO_STORAGE || !window.PHOTO_STORAGE.url){
+    push(false,'photos-config.js не загружен — ключи Supabase пустые');
+  }else{
+    push(true,'photos-config.js загружен: '+String(window.PHOTO_STORAGE.url).replace(/^https?:\/\//,''));
+  }
+  if(C && typeof C.doctor!=='function'){
+    push(false,'в загруженной копии cloud.js нет проверки — браузер держит старую версию файла');
+  }
+  if(S && C && typeof C.doctor!=='function'){
+    push(false,'второй движок sync.js подменяет облако — нужен новый cloud.js');
+  }
+
+  /* сравниваем то, что в браузере, с тем, что реально лежит на сервере */
+  try{
+    const r=await fetch('cloud.js?probe='+Date.now(),{cache:'no-store'});
+    if(!r.ok){
+      push(false,'сервер отвечает на запрос cloud.js кодом '+r.status+' — файл не залит в ту же папку');
+    }else{
+      const t=await r.text();
+      const fresh=/doctor\s*:/.test(t);
+      push(fresh,'на сервере '+(fresh?'новый':'СТАРЫЙ')+' cloud.js, '+Math.round(t.length/1024)+' КБ');
+      if(fresh && C && typeof C.doctor!=='function'){
+        push(false,'вывод: сервер отдаёт новый файл, а браузер работает на старом — жми «обновить приложение» под этим блоком');
+      }
+      if(!fresh){
+        push(false,'вывод: на сервере лежит старый cloud.js — залей файл заново, заменив его, а не рядом');
+      }
+    }
+  }catch(e){
+    push(false,'проверить файл на сервере не удалось: '+String((e&&e.message)||e));
+  }
+
+  out.push({ok:false,t:'────────────────'});
+  out.push({ok:true,t:'если выше написано «браузер работает на старом» — нажми «обновить приложение» и подожди перезагрузку'});
+  out.push({ok:true,t:'телефон: закрой вкладку полностью и открой сайт заново — Ctrl+Shift+R там не работает'});
+  return out;
+}
+
 async function syncDoctor(){
   const box=$('#syncDoctor'); if(!box) return;
   box.style.display='block';
@@ -9781,7 +9840,7 @@ async function syncDoctor(){
     if(E && typeof E.doctor==='function'){
       lines = await E.doctor();
     }else{
-      lines = [{ok:false,t:'движок синхронизации не загрузился — обнови страницу (Ctrl+Shift+R) или залей файлы cloud.js и photos-config.js'}];
+      lines = await syncEngineAutopsy();
     }
   }catch(e){
     lines = [{ok:false,t:'ошибка проверки: '+String((e&&e.message)||e)}];
@@ -10404,7 +10463,7 @@ save();
   });
 
   window.addEventListener('load', function(){
-    navigator.serviceWorker.register('./service-worker.js', {scope:'./'}).then(function(reg){
+    navigator.serviceWorker.register('./service-worker.js', {scope:'./', updateViaCache:'none'}).then(function(reg){
       try{ reg.update() }catch(e){}
       setInterval(function(){ try{ reg.update() }catch(e){} }, 3600000);
     }).catch(function(){});
