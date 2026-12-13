@@ -9702,6 +9702,11 @@ function renderSyncBox(){
     </div>
 
     <button class="btn small" style="width:100%;margin-top:10px" onclick="syncMergeNow()">⇅ объединить</button>
+    <div style="display:flex;gap:6px;margin-top:8px">
+      <button class="btn small" style="flex:1" onclick="syncTakeNow()">📥 забрать из облака</button>
+      <button class="btn small" style="flex:1" onclick="syncSendNow()">📤 отправить в облако</button>
+    </div>
+    <p class="xs muted" style="margin-top:6px;line-height:1.6">Заполнила здесь — жми «отправить в облако». Открыла другое устройство — жми «забрать из облака». Обе ничего не стирают: только склеивают.</p>
     <button class="btn ghost small" style="width:100%;margin-top:6px" onclick="syncDoctor()">🩺 проверить синхронизацию</button>
     <div id="syncDoctor" class="xs" style="margin-top:8px;display:none;line-height:1.65"></div>
     <p class="xs muted" style="margin-top:6px">Склеит обе копии: останется всё, что есть здесь, и всё, что есть в облаке. Ничего не пропадёт.</p>
@@ -9724,6 +9729,52 @@ function renderSyncBox(){
 }
 
 /* объединить: забрать облачное, склеить, отправить обратно */
+/* ОДНА КНОПКА ОТПРАВИТЬ. Отличается от «объединить» тем, что говорит числами,
+   сколько ушло и сколько теперь в облаке. Сначала читает облако и склеивает —
+   поэтому чужие записи не теряются. */
+async function syncSendNow(){
+  const e=syncEngine();
+  if(!e||!e.upload) return toast('облако не подключено');
+  if(window.__syncBusy) return toast('синхронизация уже идёт — подожди секунду');
+  window.__syncBusy=true;
+  try{
+    toast('отправляю в облако…');
+    const mine=syncCount(S);
+    if(e.download){ try{ await e.download() }catch(err){} }
+    /* после склейки приложение ещё 0.5 с занято применением — отправка в этот
+       момент молча отменяется. Ждём. */
+    await new Promise(r=>setTimeout(r,700));
+    await e.upload();
+    await new Promise(r=>setTimeout(r,300));
+    if(window.syncRefreshPeer) await window.syncRefreshPeer();
+    toast('отправлено · было '+mine+' записей · проверь «в облаке» сверху');
+  }catch(err){
+    toast('не получилось: '+(err&&err.message?err.message:err));
+  }finally{ window.__syncBusy=false }
+}
+
+/* ОДНА КНОПКА ЗАБРАТЬ. Читает облако и склеивает с местными.
+   Ничего не стирает — в отличие от «заменить это устройство облаком». */
+async function syncTakeNow(){
+  const e=syncEngine();
+  if(!e||!e.download) return toast('облако не подключено');
+  if(window.__syncBusy) return toast('синхронизация уже идёт — подожди секунду');
+  window.__syncBusy=true;
+  try{
+    toast('забираю из облака…');
+    const before=syncCount(S);
+    await e.download();
+    await new Promise(r=>setTimeout(r,500));
+    const after=syncCount(S);
+    if(window.syncRefreshPeer) await window.syncRefreshPeer();
+    toast(after>before
+      ? ('принято · было '+before+' записей, стало '+after)
+      : ('в облаке нет нового · здесь '+after+' записей'));
+  }catch(err){
+    toast('не получилось: '+(err&&err.message?err.message:err));
+  }finally{ window.__syncBusy=false }
+}
+
 async function syncMergeNow(){
   const E=syncEngine(); if(!E) return;
   if(window.__syncBusy) return toast('синхронизация уже идёт — подожди');
