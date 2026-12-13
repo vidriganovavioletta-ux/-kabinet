@@ -11,7 +11,7 @@
   'use strict';
 
   /* номер версии — чтобы страница могла отличить свежий файл от старой копии в кэше */
-  window.__CLOUD_VERSION = 'cloud-v24-2026-12-13';
+  window.__CLOUD_VERSION = 'cloud-v27-2026-12-14';
 
   var cfg = window.PHOTO_STORAGE || null;
   var FB  = window.FIREBASE_CONFIG || null;
@@ -24,6 +24,36 @@
   var LAST = 'vi_cloud_last';
   var BACK = 'vi_cloud_backup';
 
+  /* ===== СВОЯ СТРОКА НА УСТРОЙСТВО =====
+     Раньше телефон и ноутбук писали в ОДНУ строку и затирали друг друга.
+     Теперь у каждого устройства своя строка (slot), и пишет оно только в неё. */
+  var SLOTKEY = 'vi_cloud_slot';
+  function slotId(){
+    try{
+      var v = localStorage.getItem(SLOTKEY);
+      if(!v){ v = 'd' + Math.random().toString(36).slice(2,8); localStorage.setItem(SLOTKEY, v); }
+      return v;
+    }catch(e){ return 'd0'; }
+  }
+  var TBL = 'cabinets_dev', MULTI = true, schemaChecked = false;
+  /* если новой таблицы ещё нет — работаем по-старому, чтобы ничего не отвалилось */
+  function ensureSchema(s){
+    if(schemaChecked) return Promise.resolve(true);
+    return api('/rest/v1/' + TBL + '?select=ts&limit=1', { headers: authHeaders(s) })
+      .then(function(r){
+        schemaChecked = true;
+        if(!r.ok){
+          var txt = '';
+          try{ txt = JSON.stringify(r.body) }catch(e){}
+          if(r.code === 404 || /cabinets_dev|does not exist|schema cache/i.test(txt)){
+            TBL = 'cabinets'; MULTI = false;
+          }
+        }
+        return true;
+      })
+      .catch(function(){ schemaChecked = true; return true });
+  }
+
   var ses = null, status = ON ? 'idle' : 'off', err = '';
   var lastSync = 0, applying = false, pushTimer = null, pollTimer = null;
   /* самое позднее время, которое мы видели в облаке. служит точкой опоры,
@@ -31,6 +61,70 @@
      считается самым свежим и правки второго устройства не применяются */
   var cloudMaxTs = 0, clockSkew = 0;
   var subs = [];
+
+  /* ===== НАРЕЗКА =====
+     Большой запрос (более ~10 КБ) у части провайдеров висит без ответа до таймаута.
+     Поэтому пишем кусками HTML по 6 КБ: каждый уходит за ~300 мс, а не за 20 с.
+     Куски лежат как строки «sимя#0», «имя#1»…, а шапка «имя:head» знает, сколько их и сколько всего байт.
+     Отметка времени у всех кусков одна — по ней понятно, какие куски от нынешней записи. */
+  var CHUNK = 6000;
+
+  function sendRow(s, row){
+    return api('/rest/v1/' + TBL + '?on_conflict=user_id,slot', {
+      method: 'POST',
+      headers: Object.assign({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }, authHeaders(s)),
+      body: JSON.stringify([row])
+    }).then(function(r){
+      if(!r.ok) throw new Error(authError(r.body));
+      return true;
+    });
+  }
+
+  function collectStates(rows){
+    var heads = {}, chunks = {}, legacy = [];
+    rows.forEach(function(r){
+      if(!r || !r.slot || !r.state) return;
+      var sl = String(r.slot);
+      if(sl.slice(-5) === ':head'){ heads[sl.slice(0, -5)] = r; return }
+      var h = sl.indexOf('#');
+      if(h > 0){
+        var b = sl.slice(0, h), ix = parseInt(sl.slice(h + 1), 10);
+        if(!isNaN(ix)){ (chunks[b] = chunks[b] || []).push({ i: ix, row: r }) }
+        return;
+      }
+      legacy.push(r);
+    });
+    var acc = null, maxTs = 0, incomplete = 0, parts = 0;
+    function take(d, t){
+      if(!d || typeof d !== 'object') return;
+      if(acc && typeof window.syncMergeDeep === 'function') acc = window.syncMergeDeep(acc, d, true);
+      else acc = acc ? Object.assign({}, acc, d) : d;
+      parts++;
+      if(t > maxTs) maxTs = t;
+    }
+    Object.keys(heads).forEach(function(base){
+      var head = heads[base], meta = null;
+      try{ meta = JSON.parse(head.state) }catch(e){}
+      if(!meta || !meta.n) return;
+      var t = Number(head.ts || 0);
+      var list = (chunks[base] || []).filter(function(x){ return Number(x.row.ts || 0) === t && x.i < meta.n })
+                                    .sort(function(a, b){ return a.i - b.i });
+      var whole = (list.length === meta.n);
+      for(var q = 0; whole && q < list.length; q++){ if(list[q].i !== q) whole = false }
+      if(!whole){ incomplete++; return }
+      var str = list.map(function(x){ return x.row.state || '' }).join('');
+      if(meta.len && str.length !== meta.len){ incomplete++; return }
+      var d = null; try{ d = JSON.parse(str) }catch(e){}
+      if(d) take(d, t);
+    });
+    legacy.forEach(function(r){
+      if(heads[r.slot]) return;    /* эту строку уже прочли кусками */
+      var d = null; try{ d = JSON.parse(r.state) }catch(e){}
+      if(d) take(d, Number(r.ts || 0));
+    });
+    return { acc: acc, maxTs: maxTs, incomplete: incomplete, parts: parts };
+  }
+
 
   function now(){ return Date.now(); }
 
@@ -228,90 +322,85 @@
     if(applying) return Promise.resolve(false);
     var raw = window.syncGetRaw ? window.syncGetRaw() : '';
     var ts  = (window.syncLocalTs && window.syncLocalTs()) || now();
-    /* если часы устройства убежали вперёд, не пускаем их «в будущее»:
-       иначе второе устройство никогда не догонит и будет вечно проигрывать */
-    /* ЧАСЫ УСТРОЙСТВА ВПЕРЕДИ: запоминаем расхождение, но в облако пишем реальное
-       время. Раньше сюда прибавлялось 5 минут — отметка уезжала в будущее, и второе
-       устройство переставало принимать правки насовсем. */
-    var real = now();
-    if(ts > real + 60000){ clockSkew = ts - real; ts = real; }
-    /* ОТМЕТКА ДОЛЖНА СТРОГО РАСТИ. Сравнение в pull() идёт по «больше»:
-       если записать то же или меньшее значение, второе устройство новость не заметит. */
-    if(cloudMaxTs && ts <= cloudMaxTs) ts = cloudMaxTs + 1;
-    if(ts > cloudMaxTs) cloudMaxTs = ts;
-    var uid = jwtSub(ses.access_token);
-    if(!uid) return Promise.reject(new Error('нужно войти заново'));
-    return freshToken().then(function(s){
-      return api('/rest/v1/cabinets?on_conflict=user_id', {
-        method: 'POST',
-        headers: Object.assign({
-          'Prefer': 'resolution=merge-duplicates,return=minimal'
-        }, authHeaders(s)),
-        body: JSON.stringify([{ user_id: uid, state: raw, ts: ts, device: deviceName() }])
-      });
-    }).then(function(r){
-      if(!r.ok) throw new Error(authError(r.body));
-      markSynced(); setMarker(ts); setStatus('on');
-      return true;
-    });
+    return pushRaw(raw, ts).then(function(){ return true });
   }
-
-  /* прочитать облако, НЕ применяя к себе — для плитки «в облаке» */
+  /* прочитать облако для плитки «в облаке» — строк может быть несколько, склеиваем */
   function peek(){
     if(!ses) return Promise.resolve(null);
     var uid = jwtSub(ses.access_token);
     if(!uid) return Promise.resolve(null);
     return freshToken().then(function(s){
-      return api('/rest/v1/cabinets?select=state,ts,device&user_id=eq.' + encodeURIComponent(uid),
-                 { headers: authHeaders(s) });
+      return ensureSchema(s).then(function(){
+        return api('/rest/v1/' + TBL + '?select=state,ts,device' + (MULTI ? ',slot' : '') +
+                   '&user_id=eq.' + encodeURIComponent(uid) + '&order=ts.asc',
+                   { headers: authHeaders(s) });
+      });
     }).then(function(r){
       if(!r.ok) throw new Error(authError(r.body));
-      var row = (r.body && r.body[0]) || null;
-      if(!row || !row.state) return null;
-      return { raw: row.state, ts: Number(row.ts || 0), device: row.device || '' };
+      var rows = (Array.isArray(r.body) ? r.body : []).filter(function(x){ return x && x.state });
+      if(!rows.length) return null;
+      var got = collectStates(rows);
+      if(!got.acc) return null;
+      return { raw: JSON.stringify(got.acc), ts: got.maxTs, device: '', slots: got.parts, incomplete: got.incomplete };
     });
   }
 
+  function peek(){
+    if(!ses) return Promise.resolve(null);
+    var uid = jwtSub(ses.access_token);
+    if(!uid) return Promise.resolve(null);
+    return freshToken().then(function(s){
+      return ensureSchema(s).then(function(){
+        return api('/rest/v1/' + TBL + '?select=state,ts,device' + (MULTI ? ',slot' : '') +
+                   '&user_id=eq.' + encodeURIComponent(uid) + '&order=ts.asc',
+                   { headers: authHeaders(s) });
+      });
+    }).then(function(r){
+      if(!r.ok) throw new Error(authError(r.body));
+      var rows = (Array.isArray(r.body) ? r.body : []).filter(function(x){ return x && x.state });
+      if(!rows.length) return null;
+      var acc = null, maxTs = 0, newest = null;
+      rows.forEach(function(row){
+        var d = null; try{ d = JSON.parse(row.state) }catch(e){}
+        if(!d) return;
+        if(acc && typeof window.syncMergeDeep === 'function') acc = window.syncMergeDeep(acc, d, true);
+        else acc = acc ? Object.assign({}, acc, d) : d;
+        var t = Number(row.ts || 0);
+        if(t >= maxTs){ maxTs = t; newest = row }
+      });
+      if(!acc) return null;
+      return { raw: JSON.stringify(acc), ts: maxTs, device: (newest && newest.device) || '', slots: rows.length };
+    });
+  }
   function pull(force){
     if(!ses) return Promise.resolve(false);
-    /* приложение ещё не готово принимать данные — подождём следующего круга */
     if(typeof window.syncApplyRaw !== 'function') return Promise.resolve(false);
     var uid = jwtSub(ses.access_token);
     return freshToken().then(function(s){
-      /* ШАГ 1: спрашиваем только время — это несколько байт.
-         Раньше здесь каждые 30 секунд скачивалось ВСЁ состояние целиком:
-         при крупном кабинете это десятки мегабайт мобильного трафика в час,
-         хотя в 99 случаях из 100 ничего нового нет. */
-      return api('/rest/v1/cabinets?select=ts&user_id=eq.' + encodeURIComponent(uid),
-                 { headers: authHeaders(s) })
-        .then(function(r){
-          if(!r.ok) throw new Error(authError(r.body));
-          /* сервер ответил — сверка состоялась, даже если тянуть нечего */
-          markSynced();
-          if(status !== 'connecting' && status !== 'error') setStatus('on');
-          var tiny = (r.body && r.body[0]) || null;
-          if(!tiny) return false;
-          var remoteTs = Number(tiny.ts || 0);
-          if(remoteTs > cloudMaxTs) cloudMaxTs = remoteTs;
-          var seen = markerFor(uid);
-          /* МЕТКА ВПЕРЕДИ ОБЛАКА = устройство застряло: раньше такие правки
-             не приезжали уже никогда, а статус при этом показывал «сверено».
-             Теперь лечим сами и в этом же круге читаем данные. */
-          var healed = false;
-          if(remoteTs && seen > remoteTs){ setMarker(remoteTs); seen = remoteTs; healed = true; }
-          if(!force && !healed && remoteTs && remoteTs <= seen) return false;
-          /* ШАГ 2: время новее — вот теперь качаем данные */
-          return api('/rest/v1/cabinets?select=state,ts,device&user_id=eq.' + encodeURIComponent(uid),
-                     { headers: authHeaders(s) })
-            .then(function(r2){
-              if(!r2.ok) throw new Error(authError(r2.body));
-              var row = (r2.body && r2.body[0]) || null;
-              if(!row || !row.state) return false;
-              var ts2 = Number(row.ts || 0);
-              if(!force && !healed && ts2 && ts2 <= markerFor(uid)) return false;
-              return applyRemote(row.state, ts2);
-            });
-        });
+      return ensureSchema(s).then(function(){
+        /* читаем ВСЕ строки: телефон, ноутбук, старая общая, куски */
+        return api('/rest/v1/' + TBL + '?select=state,ts,device' + (MULTI ? ',slot' : '') +
+                   '&user_id=eq.' + encodeURIComponent(uid) + '&order=ts.asc',
+                   { headers: authHeaders(s) });
+      });
+    }).then(function(r){
+      if(!r.ok) throw new Error(authError(r.body));
+      markSynced();
+      if(status !== 'connecting' && status !== 'error') setStatus('on');
+      var rows = (Array.isArray(r.body) ? r.body : []).filter(function(x){ return x && x.state });
+      if(!rows.length) return false;
+      var got = collectStates(rows);
+      if(!got.acc) return false;
+      var remoteMax = got.maxTs || 0;
+      if(got.incomplete) console.warn('в облаке ' + got.incomplete + ' неполных копии — пропущены');
+      if(remoteMax > cloudMaxTs) cloudMaxTs = remoteMax;
+      var seen = markerFor(uid);
+      var healed = false;
+      if(remoteMax && seen > remoteMax){ setMarker(remoteMax); seen = remoteMax; healed = true }
+      if(!force && !healed && remoteMax && remoteMax <= seen) return false;
+      var applied = applyRemote(JSON.stringify(got.acc), remoteMax || now());
+      setMarker(remoteMax || now());
+      return applied;
     });
   }
 
@@ -522,18 +611,36 @@
     var real = now();
     if(t > real + 60000) t = real;
     if(cloudMaxTs && t <= cloudMaxTs) t = cloudMaxTs + 1;
+    var base = slotId(), dev = deviceName();
     return freshToken().then(function(s){
-      return api('/rest/v1/cabinets?on_conflict=user_id', {
-        method: 'POST',
-        headers: Object.assign({
-          'Prefer': 'resolution=merge-duplicates,return=representation'
-        }, authHeaders(s)),
-        body: JSON.stringify([{ user_id: uid, state: raw, ts: t, device: deviceName() }])
+      return ensureSchema(s).then(function(){
+        if(!MULTI){
+          return api('/rest/v1/' + TBL + '?on_conflict=user_id', {
+            method: 'POST',
+            headers: Object.assign({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }, authHeaders(s)),
+            body: JSON.stringify([{ user_id: uid, state: raw, ts: t, device: dev }])
+          }).then(function(r){ if(!r.ok) throw new Error(authError(r.body)); return t });
+        }
+        var n = Math.ceil(raw.length / CHUNK) || 1;
+        var chain = Promise.resolve();
+        for(var i = 0; i < n; i++){
+          (function(i){
+            chain = chain.then(function(){
+              return sendRow(s, {
+                user_id: uid, slot: base + '#' + i,
+                state: raw.substr(i * CHUNK, CHUNK), ts: t, device: dev
+              });
+            });
+          })(i);
+        }
+        return chain.then(function(){
+          return sendRow(s, {
+            user_id: uid, slot: base + ':head',
+            state: JSON.stringify({ n: n, len: raw.length, ts: t }), ts: t, device: dev
+          });
+        }).then(function(){ return t });
       });
-    }).then(function(r){
-      if(!r.ok) throw new Error(authError(r.body));
-      var saved = t;
-      if(r.body && r.body[0] && r.body[0].ts) saved = Number(r.body[0].ts);
+    }).then(function(saved){
       cloudMaxTs = Math.max(cloudMaxTs, saved);
       setMarker(saved); markSynced(); setStatus('on');
       return saved;
@@ -541,7 +648,7 @@
   }
 
   window.CloudSync = {
-    version: 'cloud-v24-2026-12-13',
+    version: 'cloud-v27-2026-12-14',
     info: info,
     configure: function(){ ON = true; return true; },
     token: function(){ return ses ? ses.access_token : ''; },
@@ -561,6 +668,7 @@
     restoreBackup: restoreBackup,
     hasBackup: hasBackup,
     peek: peek,
+    slot: slotId,
     clockSkew: function(){ return clockSkew; },
     doctor: doctor
   };
