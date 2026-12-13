@@ -11,7 +11,7 @@
   'use strict';
 
   /* номер версии — чтобы страница могла отличить свежий файл от старой копии в кэше */
-  window.__CLOUD_VERSION = 'cloud-v27-2026-12-14';
+  window.__CLOUD_VERSION = 'cloud-v28-2026-12-14';
 
   var cfg = window.PHOTO_STORAGE || null;
   var FB  = window.FIREBASE_CONFIG || null;
@@ -67,7 +67,7 @@
      Поэтому пишем кусками HTML по 6 КБ: каждый уходит за ~300 мс, а не за 20 с.
      Куски лежат как строки «sимя#0», «имя#1»…, а шапка «имя:head» знает, сколько их и сколько всего байт.
      Отметка времени у всех кусков одна — по ней понятно, какие куски от нынешней записи. */
-  var CHUNK = 6000;
+  var CHUNK = 1500;
 
   function sendRow(s, row){
     return api('/rest/v1/' + TBL + '?on_conflict=user_id,slot', {
@@ -622,18 +622,28 @@
           }).then(function(r){ if(!r.ok) throw new Error(authError(r.body)); return t });
         }
         var n = Math.ceil(raw.length / CHUNK) || 1;
-        var chain = Promise.resolve();
-        for(var i = 0; i < n; i++){
-          (function(i){
-            chain = chain.then(function(){
-              return sendRow(s, {
-                user_id: uid, slot: base + '#' + i,
-                state: raw.substr(i * CHUNK, CHUNK), ts: t, device: dev
+        /* ПАЧКАМИ ПО 4: куски маленькие, их много, поэтому все подряд было бы медленно. */
+        var left = [];
+        for(var i = 0; i < n; i++) left.push(i);
+        function step(){
+          if(!left.length) return Promise.resolve(true);
+          var batch = left.splice(0, 4);
+          return Promise.all(batch.map(function(i){
+            return sendRow(s, {
+              user_id: uid, slot: base + '#' + i,
+              state: raw.substr(i * CHUNK, CHUNK), ts: t, device: dev
+            }).catch(function(err){
+              /* один кусок мог споткнуться на плохом участке сети — пробуем ещё раз */
+              return new Promise(function(r){ setTimeout(r, 600) }).then(function(){
+                return sendRow(s, {
+                  user_id: uid, slot: base + '#' + i,
+                  state: raw.substr(i * CHUNK, CHUNK), ts: t, device: dev
+                });
               });
             });
-          })(i);
+          })).then(step);
         }
-        return chain.then(function(){
+        return step().then(function(){
           return sendRow(s, {
             user_id: uid, slot: base + ':head',
             state: JSON.stringify({ n: n, len: raw.length, ts: t }), ts: t, device: dev
@@ -648,7 +658,7 @@
   }
 
   window.CloudSync = {
-    version: 'cloud-v27-2026-12-14',
+    version: 'cloud-v28-2026-12-14',
     info: info,
     configure: function(){ ON = true; return true; },
     token: function(){ return ses ? ses.access_token : ''; },
