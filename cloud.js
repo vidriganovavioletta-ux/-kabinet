@@ -11,7 +11,7 @@
   'use strict';
 
   /* номер версии — чтобы страница могла отличить свежий файл от старой копии в кэше */
-  window.__CLOUD_VERSION = 'cloud-v20-2026-12-12';
+  window.__CLOUD_VERSION = 'cloud-v24-2026-12-13';
 
   var cfg = window.PHOTO_STORAGE || null;
   var FB  = window.FIREBASE_CONFIG || null;
@@ -90,10 +90,11 @@
 
   function api(path, opt){
     opt = opt || {};
-    opt.headers = Object.assign({
-      'apikey': KEY,
-      'Content-Type': 'application/json'
-    }, opt.headers || {});
+    /* Content-Type только когда есть тело запроса.
+       Раньше он ставился и на чтение: браузер из-за этого обязан
+       спрашивать разрешение отдельным служебным запросом — и именно он рвался. */
+    opt.headers = Object.assign({ 'apikey': KEY }, opt.headers || {});
+    if(opt.body && !opt.headers['Content-Type']) opt.headers['Content-Type'] = 'application/json';
     var url = BASE + path;
     function once(ms){
       return new Promise(function(resolve, reject){
@@ -200,8 +201,20 @@
       method: 'POST',
       body: JSON.stringify({ refresh_token: ses.refresh_token })
     }).then(function(r){
-      if(!r.ok) throw new Error('сессия истекла — войди заново');
+      if(!r.ok){
+        /* 400/401 — токен отозван, сессию надо выбросить, иначе она вечно мёртвая.
+           Прочие коды (техработы, 5xx) сессию НЕ трогают — выйти из-за них было бы глупо. */
+        if(r.code === 400 || r.code === 401){ signOut(); }
+        throw new Error('сессия устарела — войди почтой и паролем заново (' + r.code + ')');
+      }
       return take(r.body);
+    }).catch(function(e){
+      /* ТОКЕН ОБНОВЛЕНИЯ МЁРТВ: Supabase ротирует их при каждом обновлении.
+         Если ответ оборвался (а такое было 12.12 в 22:08), старый токен больше
+         не примут НИКОГДА. Раньше код оставлял такую сессию в памяти и пробовал
+         снова вечно — каждый запрос падал с одной и той же ошибкой и из этого
+         состояния нельзя было выбраться, кроме как очистить хранилище. */
+      throw e;
     });
   }
 
@@ -496,8 +509,39 @@
     window.syncDirty = window.syncDirty || function(){};
   }
 
+  /* ПРЯМАЯ ЗАПИСЬ. Никаких предварительных склеек и проверок: берём ровно то,
+     что лежит сейчас в этом устройстве, и отправляем с новым временем.
+     Возвращает время, которое сервер реально сохранил — чтобы можно
+     было показать число, а не поверить на слово. */
+  function pushRaw(raw, ts){
+    if(!ON) return Promise.reject(new Error('облако не подключено'));
+    if(!ses) return Promise.reject(new Error('нужно войти'));
+    var uid = jwtSub(ses.access_token);
+    if(!uid) return Promise.reject(new Error('войди почтой и паролем заново'));
+    var t = Number(ts) || now();
+    var real = now();
+    if(t > real + 60000) t = real;
+    if(cloudMaxTs && t <= cloudMaxTs) t = cloudMaxTs + 1;
+    return freshToken().then(function(s){
+      return api('/rest/v1/cabinets?on_conflict=user_id', {
+        method: 'POST',
+        headers: Object.assign({
+          'Prefer': 'resolution=merge-duplicates,return=representation'
+        }, authHeaders(s)),
+        body: JSON.stringify([{ user_id: uid, state: raw, ts: t, device: deviceName() }])
+      });
+    }).then(function(r){
+      if(!r.ok) throw new Error(authError(r.body));
+      var saved = t;
+      if(r.body && r.body[0] && r.body[0].ts) saved = Number(r.body[0].ts);
+      cloudMaxTs = Math.max(cloudMaxTs, saved);
+      setMarker(saved); markSynced(); setStatus('on');
+      return saved;
+    });
+  }
+
   window.CloudSync = {
-    version: 'cloud-v20-2026-12-12',
+    version: 'cloud-v24-2026-12-13',
     info: info,
     configure: function(){ ON = true; return true; },
     token: function(){ return ses ? ses.access_token : ''; },
@@ -512,6 +556,7 @@
     },
     syncNow: function(){ return manual(function(){ return pull(true).then(function(){ return push(); }); }); },
     upload: function(){ return manual(push); },
+    pushRaw: pushRaw,
     download: function(){ return manual(function(){ return pull(true); }); },
     restoreBackup: restoreBackup,
     hasBackup: hasBackup,

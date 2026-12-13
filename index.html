@@ -3740,12 +3740,14 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
     </div>
     <div class="divider"></div>
     <span class="eyebrow">перенос между телефоном и компьютером</span>
-    <p class="xs muted" style="margin:5px 0 8px">Нажми «получить код» — он скопируется сам. На другом устройстве открой это же окно и нажми «загрузить код»: он вставится из буфера и заменит данные.</p>
-    <textarea id="transferBox" style="min-height:74px;font-size:11.5px" placeholder="вставь сюда код с другого устройства…"></textarea>
+    <p class="xs muted" style="margin:5px 0 8px">Это на случай, если облако недоступно. «Сохранить файл» кладёт все записи в один файл — его можно отправить себе в любом мессенджере целиком, он не рассыпается на части, в нём ещё и фото.</p>
+    <textarea id="transferBox" style="display:none" placeholder="вставь сюда код с другого устройства…"></textarea>
     <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">
-      <button class="btn small" onclick="transferOut()">⧉ получить код</button>
-      <button class="btn ghost small" onclick="transferIn()">⤒ загрузить код</button>
+      <button class="btn small" onclick="exportData()">⤓ сохранить файл</button>
+      <button class="btn ghost small" onclick="document.getElementById('importFile2').click()">⤒ загрузить файл</button>
+      <input type="file" id="importFile2" accept=".json,application/json" style="display:none" onchange="importData(this)">
     </div>
+    <p class="xs muted" style="margin-top:6px;opacity:.65">Обычно ни файл, ни код не нужны — хватает кнопок «отправить в облако» и «забрать из облака» ниже.</p>
     <div class="divider"></div>
     <span class="eyebrow">синхронизация между устройствами</span>
     <div id="syncBox" style="margin-top:8px"></div>
@@ -4411,7 +4413,7 @@ select option:checked{background:#2A5246;color:var(--gold-strong)}
 </div>
 <script>window.__scriptFail=[];</script>
 <script src="photos-config.js?v=20" onerror="window.__scriptFail.push('photos-config.js')"></script>
-<script src="cloud.js?v=23" onerror="window.__scriptFail.push('cloud.js')"></script>
+<script src="cloud.js?v=24" onerror="window.__scriptFail.push('cloud.js')"></script>
 <script src="sync-config.js?v=20" onerror="window.__scriptFail.push('sync-config.js')"></script>
 <script src="sync.js?v=20" onerror="window.__scriptFail.push('sync.js')"></script>
 <script>
@@ -9732,44 +9734,49 @@ function renderSyncBox(){
 /* ОДНА КНОПКА ОТПРАВИТЬ. Отличается от «объединить» тем, что говорит числами,
    сколько ушло и сколько теперь в облаке. Сначала читает облако и склеивает —
    поэтому чужие записи не теряются. */
+/* ОТПРАВИТЬ В ОБЛАКО. Пишет прямо то, что сейчас на экране, без склеек
+   и без умных проверок, а потом перечитывает облако и показывает, что там
+   действительно лежит. */
 async function syncSendNow(){
   const e=syncEngine();
-  if(!e||!e.upload) return toast('облако не подключено');
-  if(window.__syncBusy) return toast('синхронизация уже идёт — подожди секунду');
+  if(!e||!e.pushRaw) return toast('облако не подключено');
+  if(window.__syncBusy) return toast('уже идёт — подожди секунду');
   window.__syncBusy=true;
   try{
-    toast('отправляю в облако…');
-    const mine=syncCount(S);
-    if(e.download){ try{ await e.download() }catch(err){} }
-    /* после склейки приложение ещё 0.5 с занято применением — отправка в этот
-       момент молча отменяется. Ждём. */
-    await new Promise(r=>setTimeout(r,700));
-    await e.upload();
-    await new Promise(r=>setTimeout(r,300));
+    toast('отправляю…');
+    const here=syncCount(S);
+    const raw=window.syncGetRaw();
+    const saved=await e.pushRaw(raw, Date.now());
+    let there=null, dev='';
+    try{ const p=await e.peek(); if(p){ there=syncCount(JSON.parse(p.raw)); dev=p.device||'' } }catch(err){}
     if(window.syncRefreshPeer) await window.syncRefreshPeer();
-    toast('отправлено · было '+mine+' записей · проверь «в облаке» сверху');
+    toast('отправлено · здесь '+here+' · в облаке '+(there===null?'?':there)+(dev?' · с «'+dev+'»':''));
+    if(there!==null && there!==here) console.warn('числа разошлись: здесь', here, 'в облаке', there, '· ts', saved);
   }catch(err){
-    toast('не получилось: '+(err&&err.message?err.message:err));
+    toast('не отправилось: '+(err&&err.message?err.message:err));
   }finally{ window.__syncBusy=false }
 }
 
-/* ОДНА КНОПКА ЗАБРАТЬ. Читает облако и склеивает с местными.
-   Ничего не стирает — в отличие от «заменить это устройство облаком». */
+/* ЗАБРАТЬ ИЗ ОБЛАКА. Читает и склеивает с местными — ничего не стирает. */
 async function syncTakeNow(){
   const e=syncEngine();
   if(!e||!e.download) return toast('облако не подключено');
-  if(window.__syncBusy) return toast('синхронизация уже идёт — подожди секунду');
+  if(window.__syncBusy) return toast('уже идёт — подожди секунду');
   window.__syncBusy=true;
   try{
-    toast('забираю из облака…');
+    toast('забираю…');
     const before=syncCount(S);
     await e.download();
-    await new Promise(r=>setTimeout(r,500));
+    await new Promise(r=>setTimeout(r,600));
     const after=syncCount(S);
+    const raw2=window.syncGetRaw();
+    if(after>before && e.pushRaw){
+      /* пришли новые с другого устройства — сразу закрепляем их в облаке,
+         чтобы следующий круг не решил, что они лишние */
+      try{ await e.pushRaw(window.syncGetRaw(), Date.now()) }catch(err){}
+    }
     if(window.syncRefreshPeer) await window.syncRefreshPeer();
-    toast(after>before
-      ? ('принято · было '+before+' записей, стало '+after)
-      : ('в облаке нет нового · здесь '+after+' записей'));
+    toast(after>before ? ('принято · было '+before+', стало '+after) : ('в облаке нового нет · здесь '+after));
   }catch(err){
     toast('не получилось: '+(err&&err.message?err.message:err));
   }finally{ window.__syncBusy=false }
