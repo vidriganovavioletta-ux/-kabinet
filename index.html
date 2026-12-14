@@ -1659,7 +1659,6 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
 #langPanel>.stack{height:auto;align-self:start}
 #langPanel>.stack>.card:last-child{flex:0 0 auto}
 
-
 /* ============================================================
    подсветка + подъём при наведении — как у котика, для всего кабинета
    ============================================================ */
@@ -3199,16 +3198,7 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
         </div>
         
       </div>
-        <div class="card">
-          <div class="card-head"><h3>📝 Заметки о питании</h3></div>
-          <div class="weeknav" style="margin-top:10px">
-            <button class="navbtn" onclick="foodShift(-1)" aria-label="предыдущий день" title="предыдущий день">‹</button>
-            <b id="foodLabel">—</b>
-            <button class="navbtn" onclick="foodShift(1)" aria-label="следующий день" title="следующий день">›</button>
-            <button class="now" id="foodNow" onclick="foodToNow()" hidden>к сегодня</button>
-          </div>
-          <textarea id="foodNote" rows="2" style="margin-top:10px;min-height:44px;max-height:110px" placeholder="Что ела, как себя чувствую, что хочу изменить…" oninput="setFood(this.value)"></textarea>
-        </div>
+        
 <div class="card breath-card" style="margin-top:14px">
       <div class="card-head">
         <div>
@@ -3337,7 +3327,24 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
         </div>
       </div>
 
-      
+        <div class="card wk-card">
+        <div class="between">
+          <div><div class="eyebrow">тренировки</div><h3>Неделя</h3></div>
+          <span class="pill xs" id="wkCount">0/0</span>
+        </div>
+        <div class="weeknav">
+          <button class="navbtn" onclick="wkShift(-1)" aria-label="предыдущая неделя" title="предыдущая неделя">‹</button>
+          <b id="wkLabel">—</b>
+          <button class="navbtn" onclick="wkShift(1)" aria-label="следующая неделя" title="следующая неделя">›</button>
+          <button class="now" id="wkNow" onclick="wkToNow()" hidden>к этой неделе</button>
+        </div>
+        <div id="workouts" class="wk-list"></div>
+        <div class="wk-add">
+          <input type="text" id="wkInput" placeholder="+ тренировка: йога · 20 мин" onkeydown="if(event.key==='Enter')addWorkout()">
+          <button class="wp-plus" onclick="addWorkout()" title="добавить">+</button>
+        </div>
+      </div>
+
         <div class="card">
           <div class="card-head">
             <h3>♥ Избранное</h3>
@@ -3370,30 +3377,21 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
             <button class="btn ghost small" onclick="openPin('mrPin')">открыть</button>
           </div>
         </div>
-        <div class="card wk-card">
-        <div class="between">
-          <div><div class="eyebrow">тренировки</div><h3>Неделя</h3></div>
-          <span class="pill xs" id="wkCount">0/0</span>
+
+        <div class="card">
+          <div class="card-head"><h3>📝 Заметки о питании</h3></div>
+          <div class="weeknav" style="margin-top:10px">
+            <button class="navbtn" onclick="foodShift(-1)" aria-label="предыдущий день" title="предыдущий день">‹</button>
+            <b id="foodLabel">—</b>
+            <button class="navbtn" onclick="foodShift(1)" aria-label="следующий день" title="следующий день">›</button>
+            <button class="now" id="foodNow" onclick="foodToNow()" hidden>к сегодня</button>
+          </div>
+          <textarea id="foodNote" rows="2" style="margin-top:10px;min-height:44px;max-height:110px" placeholder="Что ела, как себя чувствую, что хочу изменить…" oninput="setFood(this.value)"></textarea>
         </div>
-        <div class="weeknav">
-          <button class="navbtn" onclick="wkShift(-1)" aria-label="предыдущая неделя" title="предыдущая неделя">‹</button>
-          <b id="wkLabel">—</b>
-          <button class="navbtn" onclick="wkShift(1)" aria-label="следующая неделя" title="следующая неделя">›</button>
-          <button class="now" id="wkNow" onclick="wkToNow()" hidden>к этой неделе</button>
-        </div>
-        <div id="workouts" class="wk-list"></div>
-        <div class="wk-add">
-          <input type="text" id="wkInput" placeholder="+ тренировка: йога · 20 мин" onkeydown="if(event.key==='Enter')addWorkout()">
-          <button class="wp-plus" onclick="addWorkout()" title="добавить">+</button>
-        </div>
-      </div>
+        
       </div>
     </div>
 
-        
-
-  
-    
 </section>
 
   <!-- ================= ФИНАНСЫ ================= -->
@@ -3594,8 +3592,6 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
         <div id="devNotes" style="margin-top:14px"></div>
         </div></div>
       </div>
-
-      
 
       </div>
       <div class="stack">
@@ -3851,7 +3847,6 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
 .cyc-drop.done{background:rgba(240,232,214,.10);box-shadow:none;color:var(--ink);
   border:1px solid rgba(240,232,214,.22);font-size:17px;font-weight:800}
 .cyc-drop-txt{flex:1 1 auto;min-width:0;font-size:11.5px;line-height:1.4;color:var(--muted)}
-
 
 .linklike{background:none;border:none;color:var(--muted);font-size:11.5px;text-decoration:underline;
   cursor:pointer;padding:0;font-family:inherit;white-space:nowrap}
@@ -4499,7 +4494,7 @@ select option:checked{background:#2A5246;color:var(--gold-strong)}
     <span class="opill" id="oraclePill">карточка дня</span>
   </div>
 </div>
-<script>window.__scriptFail=[];window.__BUILD='v39-tabs';</script>
+<script>window.__scriptFail=[];window.__BUILD='v41-health';</script>
 <script src="photos-config.js?v=20" onerror="window.__scriptFail.push('photos-config.js')"></script>
 <script src="cloud.js?v=35" onerror="window.__scriptFail.push('cloud.js')"></script>
 <script src="sync-config.js?v=20" onerror="window.__scriptFail.push('sync-config.js')"></script>
@@ -11205,7 +11200,6 @@ window.forceAppUpdate=function(){
 };
 </script>
 
-
 <div id="saveBanner" style="display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:99999;background:#B3261E;color:#fff;padding:12px 14px;border-radius:14px;font:600 14px/1.35 system-ui;box-shadow:0 8px 24px rgba(0,0,0,.35);text-align:center">⚠️ Записи не сохраняются. Нажми «данные» → «экспорт в файл»</div>
 <style id="fix-lists">
 /* v16: строки списков не должны выезжать за карточку из-за длинного текста */
@@ -11349,6 +11343,10 @@ window.forceAppUpdate=function(){
   .dlg-tabs{padding:8px 16px 0}
   .dlg-tab{font-size:11.5px;padding:8px 10px}
 }
+
+/* ---------- здоровье: колонки не растягивают последнюю карточку ---------- */
+#view-health .g2 > .stack{height:auto;align-self:start;justify-content:flex-start}
+#view-health .g2 > .stack > .card:last-child{flex:0 0 auto}
 </style>
 
 <div class="wish-wrap" id="wzWrap" aria-hidden="true">
