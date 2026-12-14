@@ -3207,81 +3207,9 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
             <button class="navbtn" onclick="foodShift(1)" aria-label="следующий день" title="следующий день">›</button>
             <button class="now" id="foodNow" onclick="foodToNow()" hidden>к сегодня</button>
           </div>
-          <textarea id="foodNote" style="margin-top:12px;min-height:90px" placeholder="Что ела, как себя чувствую, что хочу изменить…" oninput="setFood(this.value)"></textarea>
+          <textarea id="foodNote" rows="2" style="margin-top:10px;min-height:44px;max-height:110px" placeholder="Что ела, как себя чувствую, что хочу изменить…" oninput="setFood(this.value)"></textarea>
         </div>
-      </div>
-      <div class="stack">
-        <div class="card">
-        <div class="between">
-          <div><div class="eyebrow">цикл по фазам</div><h3 id="phaseName">—</h3></div>
-          <span class="pill lime xs" id="phaseDay">день —</span>
-        </div>
-        <div class="g2e" style="margin-top:14px;gap:12px">
-          <label class="field"><span>первый день последних</span><input type="date" id="cycleStart" onchange="setCycle(this.value)" oninput="setCycle(this.value)"></label>
-          <label class="field"><span>длина цикла</span><input type="number" id="cycleLen" min="21" max="40" onchange="setCycleLen(this.value)"></label>
-        </div>
-        <div class="cyc-bar" id="cycBar"></div>
-        <div class="cyc-legend" id="cycLegend"></div>
-        <p class="small" id="phaseTip" style="margin-top:12px;background:var(--lime-soft);border-radius:16px;padding:12px 14px">—</p>
-        <span class="eyebrow">симптомы сегодня</span>
-        <div class="chip-row" style="margin-top:6px" id="symptomChips"></div>
-      </div>
-        <div class="card">
-          <div class="card-head">
-            <h3>♥ Избранное</h3>
-            <span class="pill xs" id="favCount">0</span>
-          </div>
-          <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
-            <button class="btn ghost small" onclick="randomFav()">🎲 из избранного</button>
-            <button class="btn ghost small" id="favMore" onclick="toggleFavMore()" style="display:none">ещё</button>
-          </div>
-          <div class="favs" id="favList" style="margin-top:8px"></div>
-        </div>
-        <div class="card">
-          <div class="card-head">
-            <h3>📌 Мои рецепты (свои)</h3>
-            <span class="pill xs" id="myRecCount">0</span>
-          </div>
-          <div class="myrecs" id="myRecs" style="margin-top:6px"></div>
-          <div class="row" style="margin-top:10px;gap:6px">
-            <input type="text" id="mrName" placeholder="название рецепта" onkeydown="if(event.key==='Enter')addMyRecipe()">
-            <button class="plus-sm" onclick="addMyRecipe()" title="добавить">+</button>
-          </div>
-          <div class="row" style="margin-top:6px;gap:6px">
-            <input type="text" id="mrLink" placeholder="ссылка на Pinterest или сайт" onkeydown="if(event.key==='Enter')addMyRecipe()">
-            <button class="btn ghost small" onclick="document.getElementById('mrFile').click()" title="приложить файл">📎</button>
-          </div>
-          <input type="file" id="mrFile" style="display:none" onchange="attachRecipeFile(this.files[0]);this.value=''">
-          <div id="mrFilePill" class="xs muted" style="margin-top:6px"></div>
-          <div class="row" style="margin-top:8px;gap:6px">
-            <input type="text" id="mrPin" placeholder="доска Pinterest с рецептами" onchange="setFoodPin(this.value)">
-            <button class="btn ghost small" onclick="openPin('mrPin')">открыть</button>
-          </div>
-        </div>
-        <div class="card wk-card">
-        <div class="between">
-          <div><div class="eyebrow">тренировки</div><h3>Неделя</h3></div>
-          <span class="pill xs" id="wkCount">0/0</span>
-        </div>
-        <div class="weeknav">
-          <button class="navbtn" onclick="wkShift(-1)" aria-label="предыдущая неделя" title="предыдущая неделя">‹</button>
-          <b id="wkLabel">—</b>
-          <button class="navbtn" onclick="wkShift(1)" aria-label="следующая неделя" title="следующая неделя">›</button>
-          <button class="now" id="wkNow" onclick="wkToNow()" hidden>к этой неделе</button>
-        </div>
-        <div id="workouts" class="wk-list"></div>
-        <div class="wk-add">
-          <input type="text" id="wkInput" placeholder="+ тренировка: йога · 20 мин" onkeydown="if(event.key==='Enter')addWorkout()">
-          <button class="wp-plus" onclick="addWorkout()" title="добавить">+</button>
-        </div>
-      </div>
-      </div>
-    </div>
-
-        
-
-  
-    <div class="card breath-card">
+<div class="card breath-card" style="margin-top:14px">
       <div class="card-head">
         <div>
           <h3>🌬️ Дыхание</h3>
@@ -3344,6 +3272,128 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
       </div>
 
     </div>
+      </div>
+      <div class="stack">
+        <div class="card" id="cycCard">
+        <div class="between">
+          <div><div class="eyebrow">цикл</div><h3 id="phaseName">—</h3></div>
+          <div class="cyc-head-r">
+            <span class="pill lime xs" id="phaseDay">день —</span>
+            <button class="cyc-fold" id="cycFoldBtn" type="button" onclick="cycCollapse()"
+              title="свернуть до питания, движения и состояния" aria-label="свернуть карточку цикла">
+              <span id="cycFoldIcon">▴</span></button>
+          </div>
+        </div>
+
+        <div class="cyc-drop-row">
+          <button class="dlg-open" id="cycDlgBtn" onclick="dlgOpenModal()" title="диалог с собой · памятка и вопросы" aria-label="открыть диалог с собой">🕯️</button>
+          <button class="cyc-drop" id="cycStartBtn" onclick="cycMain()" title="отметить месячные" aria-label="отметить месячные">💧</button>
+          <span class="cyc-drop-txt" id="cycBtnHint">нажми каплю в первый день</span>
+          <button class="linklike" onclick="cycDateToggle()">не сегодня?</button>
+        </div>
+        <div id="cycDateRow" hidden style="margin-top:10px">
+          <label class="field"><span>дата начала</span><input type="date" id="cycDatePick" onchange="cycBackdate(this.value)"></label>
+        </div>
+
+        <div class="cyc-stats" id="cycStats"></div>
+
+        <div class="cyc-bar" id="cycBar"></div>
+        <div class="cyc-legend" id="cycLegend"></div>
+
+        <div class="chip-row" id="cycTabs" style="margin-top:16px">
+          <button class="chip cyc-tab on" data-tab="food" onclick="cycTab('food')">🥗 питание</button>
+          <button class="chip cyc-tab" data-tab="sport" onclick="cycTab('sport')">🏃 движение</button>
+          <button class="chip cyc-tab" data-tab="care" onclick="cycTab('care')">🌿 состояние</button>
+        </div>
+        <div class="cyc-advice" id="cycAdvice"></div>
+
+        <div class="divider"></div>
+        <div class="between">
+          <span class="eyebrow">симптомы</span>
+          <div class="row" style="gap:4px;align-items:center">
+            <button class="navbtn" onclick="symShift(-1)" title="предыдущий день">‹</button>
+            <span class="xs muted" id="symDateLabel">сегодня</span>
+            <button class="navbtn" onclick="symShift(1)" title="следующий день">›</button>
+          </div>
+        </div>
+        <div class="chip-row" style="margin-top:8px" id="symptomChips"></div>
+        <button class="btn ghost small" style="margin-top:8px" id="symMoreBtn" onclick="symMore()">ещё симптомы</button>
+
+        <div class="divider"></div>
+        <span class="eyebrow">выделения</span>
+        <div class="chip-row" style="margin-top:6px" id="flowChips"></div>
+
+        <div class="divider"></div>
+        <div class="between">
+          <span class="eyebrow">история</span>
+          <button class="linklike" onclick="cycShowForm()">настроить</button>
+        </div>
+        <div id="cycHistory" style="margin-top:8px"></div>
+        <div id="cycSetup" hidden style="margin-top:10px">
+          <div class="g2e" style="gap:12px">
+            <label class="field"><span>первый день последних</span><input type="date" id="cycleStart" onchange="setCycle(this.value)"></label>
+            <label class="field"><span>длина цикла</span><input type="number" id="cycleLen" min="21" max="40" onchange="setCycleLen(this.value)"></label>
+          </div>
+        </div>
+      </div>
+
+      
+        <div class="card">
+          <div class="card-head">
+            <h3>♥ Избранное</h3>
+            <span class="pill xs" id="favCount">0</span>
+          </div>
+          <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
+            <button class="btn ghost small" onclick="randomFav()">🎲 из избранного</button>
+            <button class="btn ghost small" id="favMore" onclick="toggleFavMore()" style="display:none">ещё</button>
+          </div>
+          <div class="favs" id="favList" style="margin-top:8px"></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>📌 Мои рецепты (свои)</h3>
+            <span class="pill xs" id="myRecCount">0</span>
+          </div>
+          <div class="myrecs" id="myRecs" style="margin-top:6px"></div>
+          <div class="row" style="margin-top:10px;gap:6px">
+            <input type="text" id="mrName" placeholder="название рецепта" onkeydown="if(event.key==='Enter')addMyRecipe()">
+            <button class="plus-sm" onclick="addMyRecipe()" title="добавить">+</button>
+          </div>
+          <div class="row" style="margin-top:6px;gap:6px">
+            <input type="text" id="mrLink" placeholder="ссылка на Pinterest или сайт" onkeydown="if(event.key==='Enter')addMyRecipe()">
+            <button class="btn ghost small" onclick="document.getElementById('mrFile').click()" title="приложить файл">📎</button>
+          </div>
+          <input type="file" id="mrFile" style="display:none" onchange="attachRecipeFile(this.files[0]);this.value=''">
+          <div id="mrFilePill" class="xs muted" style="margin-top:6px"></div>
+          <div class="row" style="margin-top:8px;gap:6px">
+            <input type="text" id="mrPin" placeholder="доска Pinterest с рецептами" onchange="setFoodPin(this.value)">
+            <button class="btn ghost small" onclick="openPin('mrPin')">открыть</button>
+          </div>
+        </div>
+        <div class="card wk-card">
+        <div class="between">
+          <div><div class="eyebrow">тренировки</div><h3>Неделя</h3></div>
+          <span class="pill xs" id="wkCount">0/0</span>
+        </div>
+        <div class="weeknav">
+          <button class="navbtn" onclick="wkShift(-1)" aria-label="предыдущая неделя" title="предыдущая неделя">‹</button>
+          <b id="wkLabel">—</b>
+          <button class="navbtn" onclick="wkShift(1)" aria-label="следующая неделя" title="следующая неделя">›</button>
+          <button class="now" id="wkNow" onclick="wkToNow()" hidden>к этой неделе</button>
+        </div>
+        <div id="workouts" class="wk-list"></div>
+        <div class="wk-add">
+          <input type="text" id="wkInput" placeholder="+ тренировка: йога · 20 мин" onkeydown="if(event.key==='Enter')addWorkout()">
+          <button class="wp-plus" onclick="addWorkout()" title="добавить">+</button>
+        </div>
+      </div>
+      </div>
+    </div>
+
+        
+
+  
+    
 </section>
 
   <!-- ================= ФИНАНСЫ ================= -->
@@ -3789,6 +3839,44 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
 .cyc-legend div b{display:block;font-size:9px;font-weight:800;letter-spacing:.05em;color:var(--muted);margin-bottom:2px}
 .cyc-legend div.on{color:var(--ink)}
 .cyc-legend div.on b{color:var(--text-soft)}
+/* цикл: кнопка отметки, статистика, советы, история */
+/* капля: вся отметка месячных — один кружок */
+.cyc-drop-row{display:flex;align-items:center;gap:10px;margin-top:12px}
+.cyc-drop{width:42px;height:42px;flex:0 0 42px;border-radius:50%;border:none;cursor:pointer;padding:0;
+  background:radial-gradient(circle at 34% 28%,#D9645A,#A8403A);color:#fff;font-size:18px;line-height:1;
+  display:flex;align-items:center;justify-content:center;transition:transform .12s,filter .15s,background .2s;
+  box-shadow:0 2px 10px rgba(190,74,64,.32);font-family:inherit}
+.cyc-drop:hover{filter:brightness(1.1)}
+.cyc-drop:active{transform:scale(.93)}
+.cyc-drop.done{background:rgba(240,232,214,.10);box-shadow:none;color:var(--ink);
+  border:1px solid rgba(240,232,214,.22);font-size:17px;font-weight:800}
+.cyc-drop-txt{flex:1 1 auto;min-width:0;font-size:11.5px;line-height:1.4;color:var(--muted)}
+
+
+.linklike{background:none;border:none;color:var(--muted);font-size:11.5px;text-decoration:underline;
+  cursor:pointer;padding:0;font-family:inherit;white-space:nowrap}
+.linklike:hover{color:var(--ink)}
+.cyc-stats{margin-top:14px;display:grid;gap:4px}
+.cyc-st-line{font-size:12.5px;color:var(--ink-soft);line-height:1.5}
+.cyc-st-line b{color:var(--ink);font-weight:800}
+.cyc-st-line i{font-style:normal;color:var(--muted);opacity:.55;margin:0 2px}
+.cyc-st-line.dim{color:var(--muted);font-size:12px}
+.cyc-tip{margin:0 0 8px;background:var(--lime-soft);border-radius:16px;padding:12px 14px;
+  font-size:12.5px;line-height:1.5;color:var(--ink-soft)}
+.cyc-advice{margin-top:12px}
+.adv{display:grid;grid-template-columns:92px 1fr;gap:10px;padding:8px 10px;border-radius:12px;
+  background:rgba(240,232,214,.04);margin-bottom:5px}
+.adv b{font-size:10.5px;letter-spacing:.03em;color:var(--gold);font-weight:800}
+.adv span{font-size:12.5px;line-height:1.45;color:var(--ink-soft)}
+.cyc-row{display:grid;grid-template-columns:1fr auto auto 20px;gap:10px;align-items:center;
+  padding:7px 2px;border-bottom:1px solid rgba(240,232,214,.05);font-size:12.5px}
+.cyc-row:last-child{border-bottom:none}
+.cyc-d{font-weight:700;color:var(--ink)}
+.cyc-g{color:var(--muted);font-size:11.5px;min-width:42px;text-align:right}
+.cyc-l{color:var(--ink-soft);font-size:11.5px;min-width:64px;text-align:right}
+.cyc-x{background:none;border:none;color:var(--muted);cursor:pointer;font-size:12px;padding:2px;opacity:.45;font-family:inherit}
+.cyc-x:hover{opacity:1;color:var(--red)}
+@media(max-width:600px){.adv{grid-template-columns:1fr;gap:2px}.cyc-l{display:none}}
 @media (max-width:700px){.cyc-legend{grid-template-columns:1fr 1fr;gap:8px 12px}}
 
 /* избранное и фильтры рецептов */
@@ -4230,22 +4318,22 @@ select option:checked{background:#2A5246;color:var(--gold-strong)}
 }
 
 /* ---------- дыхание: компактная карточка, фигура в круге ---------- */
-.breath-card{max-width:560px;margin:18px auto 0}
-.breath-quote{margin:14px auto 2px;max-width:33ch;text-align:center;
+.breath-card{max-width:none;margin:14px 0 0}
+.breath-quote{margin:12px auto 2px;max-width:44ch;text-align:center;
   font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:500;
   font-size:18px;line-height:1.42;color:var(--gold-strong);opacity:.94;
   text-wrap:balance}
 
-.breath-grid{grid-template-columns:1fr;justify-items:center;gap:14px;
-  max-width:460px;margin:16px auto 0}
-.breath-modes{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:100%}
-.br-chip{padding:7px 11px;border-radius:13px;text-align:center;justify-items:center}
+.breath-grid{display:grid;grid-template-columns:1fr;justify-items:center;gap:0;
+  max-width:none;margin:14px 0 0}
+.breath-modes{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%}
+.br-chip{padding:8px 14px;border-radius:14px;text-align:center;justify-items:center}
 .br-chip b{font-size:12px}
 .br-chip span{font-size:9.5px}
 
 /* запас сверху: круг при вдохе растёт на 20% и больше не заезжает на чипы */
 .breath-stage{position:relative;display:grid;justify-items:center;align-content:start;
-  padding-top:4px;width:100%;gap:0}
+  padding-top:4px;width:100%;gap:0;margin:24px 0 0}
 .breath-well{position:relative;width:248px;height:248px;display:grid;place-items:center}
 .breath-ring{width:248px;height:248px}
 .breath-halo{position:absolute;inset:0;margin:auto;width:262px;height:262px;filter:blur(15px);opacity:.5}
@@ -4265,7 +4353,7 @@ select option:checked{background:#2A5246;color:var(--gold-strong)}
 @media (max-width:860px){
   .breath-card{max-width:none;margin:16px 0 0}
   .breath-quote{font-size:16.5px;margin-top:12px}
-  .breath-grid{max-width:none;gap:10px;margin-top:10px}
+  .breath-grid{grid-template-columns:1fr;justify-items:center;max-width:none;gap:10px;margin-top:10px}
   .breath-modes{display:none}
   .br-dots{display:inline-flex}
   .breath-stage{padding-top:46px}
@@ -4411,9 +4499,9 @@ select option:checked{background:#2A5246;color:var(--gold-strong)}
     <span class="opill" id="oraclePill">карточка дня</span>
   </div>
 </div>
-<script>window.__scriptFail=[];</script>
+<script>window.__scriptFail=[];window.__BUILD='v39-tabs';</script>
 <script src="photos-config.js?v=20" onerror="window.__scriptFail.push('photos-config.js')"></script>
-<script src="cloud.js?v=29" onerror="window.__scriptFail.push('cloud.js')"></script>
+<script src="cloud.js?v=35" onerror="window.__scriptFail.push('cloud.js')"></script>
 <script src="sync-config.js?v=20" onerror="window.__scriptFail.push('sync-config.js')"></script>
 <script src="sync.js?v=20" onerror="window.__scriptFail.push('sync.js')"></script>
 <script>
@@ -8866,22 +8954,8 @@ function renderHealth(){
   const fnEl=$('#foodNote');
   if(fnEl && document.activeElement!==fnEl) fnEl.value=S.food[foodDayKey()]||'';
   const ph=phaseInfo();
-  $('#phaseName').textContent=ph.name;
-  $('#phaseDay').textContent=`день ${ph.day} из ${ph.len}`;
-  $('#hPhaseShort').textContent=ph.short;
-  $('#phaseTip').textContent=ph.tip;
-  if($('#cycleStart'))$('#cycleStart').value=S.cycle.start;
-  if($('#cycleLen'))$('#cycleLen').value=ph.len;
-  const bar=$('#cycBar'), leg=$('#cycLegend');
-  if(bar)bar.innerHTML=ph.phases.map(p=>{
-    const cls=p.key===ph.key?'on':(ph.day>p.to?'past':'');
-    return `<span class="cyc-seg ${cls}" style="flex-grow:${p.to-p.from+1}" title="${p.short}: ${p.from}–${p.to} день"></span>`;
-  }).join('');
-  if(leg)leg.innerHTML=ph.phases.map(p=>
-    `<div class="${p.key===ph.key?'on':''}"><b>${p.from}–${p.to} день</b>${p.short}</div>`).join('');
-  const syms=['усталость','головная боль','вздутие','тяга к сладкому','хороший сон','много энергии'];
-  const todaySym=S.cycle.symptoms[TODAY]||[];
-  $('#symptomChips').innerHTML=syms.map(s=>`<button class="chip ${todaySym.includes(s)?'on':''}" onclick="toggleSym('${s}')">${s}</button>`).join('');
+  if($('#hPhaseShort')) $('#hPhaseShort').textContent=ph.short;
+  renderCycle(ph);
   const wks=wkList();
   if($('#wkLabel')) $('#wkLabel').textContent=wkRange();
   if($('#wkNow')) $('#wkNow').hidden=(wkMonday()===weekStartOf(TODAY));
@@ -8951,10 +9025,6 @@ function setSleepTime(k,v){
   d[k]=v; save(); renderSleep();
 }
 function setFood(v){S.food[foodDayKey()]=v;save()}
-function toggleSym(s){
-  const arr=S.cycle.symptoms[TODAY]=S.cycle.symptoms[TODAY]||[];
-  const i=arr.indexOf(s); i>=0?arr.splice(i,1):arr.push(s); save(); renderHealth();
-}
 /* границы фаз зависят от длины цикла: овуляция — примерно за 14 дней до менструации */
 function cyclePhases(len){
   len=Math.max(21,Math.min(40,Math.round(len)||28));
@@ -8988,7 +9058,13 @@ function phaseInfo(){
 }
 function setCycle(v){
   if(!v||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v))return;
-  S.cycle.start=v; save(); renderHealth();
+  const c=cycEnsure();
+  c.start=v;
+  if(!c.periods.some(p=>p.start===v)){
+    c.periods.push(v<TODAY?{start:v,est:1}:{start:v});
+    c.periods.sort((a,b)=>a.start<b.start?-1:1);
+  }
+  save(); renderHealth();
 }
 function setCycleLen(v){
   const n=Math.round(Number(v));
@@ -8996,6 +9072,595 @@ function setCycleLen(v){
   else { S.cycle.len=n; save(); }
   renderHealth();
 }
+/* ================= ЦИКЛ: отметки, история, питание, движение, состояние ================= */
+
+let SYM_DAY=null, SYM_OPEN=false, CYC_TAB='food';
+
+/* частые симптомы — сразу на виду; остальные за кнопкой «ещё» */
+const SYM_TOP=['спазмы','тянет живот','болит поясница','головная боль','усталость','вздутие','тяга к сладкому','болит грудь','раздражительность','тревога','апатия','много энергии'];
+const SYMPTOMS=[
+  {g:'боль',l:['спазмы','тянет живот','болит поясница','головная боль','мигрень','болит грудь','ломит тело']},
+  {g:'тело',l:['вздутие','отёки','тошнота','аппетит выше','тяга к сладкому','тяга к солёному','акне','сухость кожи']},
+  {g:'энергия',l:['усталость','сонливость','бессонница','много энергии','туман в голове','головокружение']},
+  {g:'настроение',l:['спокойно','ровно','раздражительность','тревога','плаксивость','апатия','подъём']}
+];
+const FLOWS=['нет','мажущие','умеренные','обильные'];
+
+/* советы по фазам: питание / движение / состояние */
+const CYC_ADVICE={
+  men:{
+    food:[
+      ['железо','красное мясо, печень, чечевица, шпинат. Особенно с 1-го по 3-й день, когда потеря крови самая большая'],
+      ['витамин C','перец, апельсин, киви — рядом с железом. Без него железо усваивается втрое хуже'],
+      ['магний','какао 70%, тыквенные семечки, орехи — против спазмов и раздражительности'],
+      ['тёплое','супы, бульоны, каши, имбирный чай. Холодное и ледяное усиливает спазмы'],
+      ['убрать','очень солёное (отёки), алкоголь, кофе натощак — всё это делает боль сильнее']
+    ],
+    sport:[
+      ['йога','мягко, 10–20 мин: поза ребёнка, кошка–корова, баддха конасана. Дыхание в живот'],
+      ['пилатес','можно, но без скруток и планок на пресс. Не напрягай низ живота'],
+      ['кардио','первые 2 дня только ходьба 20–30 мин. Интервалы отложи до 4-го дня'],
+      ['без тренировок','если болит — это норма, а не лень. Тепло и растяжка тоже движение']
+    ],
+    care:[
+      ['облегчить','грелка на низ живота 15–20 мин, тёплый душ, ноги в тепле, не на каблуках'],
+      ['если болит','ибупрофен в первый час боли работает лучше, чем через три часа терпения'],
+      ['сон','8+ часов. В эти дни тело восстанавливается дольше обычного'],
+      ['к врачу','боль, которую не снимает таблетка; прокладка целиком за час; температура; обмороки']
+    ]
+  },
+  fol:{
+    food:[
+      ['белок','яйца, рыба, творог, курица — по ладони в каждый приём. Силы растут, им нужно топливо'],
+      ['сложные углеводы','гречка, киноа, овсянка. Держат энергию ровно, без провалов к вечеру'],
+      ['клетчатка','овощи, зелень, семена льна — помогают печени выводить эстроген'],
+      ['ферментированное','кефир, квашеная капуста — спокойный живот на весь цикл'],
+      ['кофе','можно до 2 чашек и до 14:00, позже он крадёт сон']
+    ],
+    sport:[
+      ['силовые','лучшее окно месяца. Тело легче переносит нагрузку и быстрее восстанавливается'],
+      ['кардио','интервалы, бег, HIIT — можно смело. Пульс держится ровнее, чем в другие фазы'],
+      ['йога','динамичная виньяса, если хочется, а не только мягкая'],
+      ['пилатес','на глубокие мышцы живота — самое время почувствовать центр']
+    ],
+    care:[
+      ['энергия','её больше всего за месяц. Ставь на эти дни сложное: разговоры, старт проектов'],
+      ['новое','хорошее время завести привычку — она легче приживётся'],
+      ['если сил нет','не заставляй. Возможно дело в недосыпе или низком железе, а не в лени']
+    ]
+  },
+  ovu:{
+    food:[
+      ['антиоксиданты','ягоды, тёмная зелень, гранат — поддержка на пике гормонов'],
+      ['цинк','тыквенные семечки, морепродукты, говядина'],
+      ['омега-3','жирная рыба, льняное масло — мягче реагируешь на стресс'],
+      ['вода','больше обычного: в эти дни тело активнее теряет жидкость'],
+      ['меньше','соли и алкоголя — чувствительность обострена, отёки заметнее']
+    ],
+    sport:[
+      ['пик силы','можно ставить личные рекорды и пробовать новое'],
+      ['кардио','спринты, групповые тренировки, танцы — тело готово'],
+      ['осторожно','связки чуть более растяжимы из-за эстрогена. Разминайся дольше и следи за коленями'],
+      ['йога','балансы и сила рук идут особенно хорошо']
+    ],
+    care:[
+      ['общение','пик контакта и либидо. Планируй важные разговоры и съёмки'],
+      ['чувствительность','реагируешь острее — это гормоны, а не характер'],
+      ['обратить внимание','резкая боль с одной стороны внизу живота: обычно норма в день овуляции, но если сильная и с тошнотой — к врачу']
+    ]
+  },
+  lut:{
+    food:[
+      ['магний','какао, орехи, гречка, тёмный шоколад — смягчает ПМС и тянет к сладкому меньше'],
+      ['витамин B6','банан, лосось, картофель, курица — про настроение и набухание груди'],
+      ['сложные углеводы','они реально гасят тягу к сладкому. Горсть орехов плюс яблоко работает'],
+      ['белок','в каждый приём. С ним меньше срывов к вечеру'],
+      ['убрать','алкоголь и кофеин после обеда — усиливают тревогу и отёки']
+    ],
+    sport:[
+      ['йога','мягкая виньяса и инь — лучшее для этой фазы'],
+      ['пилатес','дыхание и мягкая растяжка, без гонки за повторами'],
+      ['силовые','можно, но вес на 20–30% меньше. Не рекорды, а тонус'],
+      ['за 3–4 дня','до менструации снизь интенсивность сама, не дожидаясь боли. Ходьба и плавание']
+    ],
+    care:[
+      ['тяга к сладкому','это норма, а не срыв. Добавь белок и разреши себе шоколад — запрет делает хуже'],
+      ['сон','важнее тренировок. Магний вечером, экран за час до сна'],
+      ['вода','и меньше соли — против отёков и набухания груди'],
+      ['обратить внимание','если ПМС мешает жить каждый месяц — это ПМДР, и это лечится. Иди к врачу, не терпи']
+    ]
+  }
+};
+
+function cycPlural(n,a,b,c){n=Math.abs(n)%100;const k=n%10;
+  if(n>10&&n<20)return c; if(k>1&&k<5)return b; if(k===1)return a; return c}
+
+function cycEnsure(){
+  const c=S.cycle=S.cycle||{};
+  if(!c.len) c.len=28;
+  if(typeof c.start!=='string') c.start='';
+  c.symptoms=c.symptoms||{};
+  c.flow=c.flow||{};
+  if(!Array.isArray(c.periods)) c.periods=[];
+  /* старые данные: дата начала есть, длительности нет — не выдумываем её */
+  if(!c.periods.length&&c.start) c.periods.push(c.start<TODAY?{start:c.start,est:1}:{start:c.start});
+  c.periods=c.periods.filter(p=>p&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(p.start||''));
+  c.periods.sort((a,b)=>a.start<b.start?-1:1);
+  return c;
+}
+function cycOngoing(){
+  const c=cycEnsure();
+  for(let i=c.periods.length-1;i>=0;i--){
+    const p=c.periods[i];
+    if(p.end||p.est) continue;      /* est — старые отметки без известной длительности */
+    if(p.start<=TODAY) return p;
+  }
+  return null;
+}
+function cycDur(p){
+  if(!p||!p.start) return 0;
+  if(p.end) return Math.max(1,Math.round((dObj(p.end)-dObj(p.start))/86400000)+1);
+  if(p===cycOngoing()) return Math.max(1,Math.round((dObj(TODAY)-dObj(p.start))/86400000)+1);
+  return 0;      /* 0 = длительность неизвестна, показываем «—» */
+}
+function cycDateLabel(v){
+  if(!v) return '—';
+  const p=v.split('-').map(Number);
+  return p[2]+' '+(MONTHS[p[1]-1]||'');
+}
+function cycFromNow(v){
+  if(!v) return '';
+  const d=Math.round((dObj(v)-dObj(TODAY))/86400000);
+  if(d===0) return 'сегодня';
+  if(d===1) return 'завтра';
+  if(d>1) return 'через '+d+' '+cycPlural(d,'день','дня','дней');
+  if(d===-1) return 'вчера';
+  return Math.abs(d)+' '+cycPlural(-d,'день','дня','дней')+' назад';
+}
+function cycStats(){
+  const c=cycEnsure();
+  const st=c.periods.map(p=>p.start).slice().sort();
+  const lens=[];
+  for(let i=1;i<st.length;i++){
+    const d=Math.round((dObj(st[i])-dObj(st[i-1]))/86400000);
+    if(d>=15&&d<=60) lens.push(d);
+  }
+  const avg=lens.length?Math.round(lens.reduce((a,b)=>a+b,0)/lens.length):0;
+  const durs=c.periods.filter(p=>p.end).map(cycDur).filter(d=>d>=1&&d<=15);
+  const avgDur=durs.length?Math.round(durs.reduce((a,b)=>a+b,0)/durs.length):0;
+  const lastStart=st.length?st[st.length-1]:'';
+  const use=avg||Math.max(21,Math.min(40,Math.round(Number(c.len))||28));
+  let next='';
+  if(lastStart){const d=dObj(lastStart);d.setDate(d.getDate()+use);next=iso(d)}
+  return {lens,avg,avgDur,last:lens.length?lens[lens.length-1]:0,
+          prev:lens.length>1?lens[lens.length-2]:0,lastStart,next,len:use,count:st.length};
+}
+
+/* ---------- отметки ---------- */
+function cycMain(){
+  const c=cycEnsure(), on=cycOngoing();
+  if(on){
+    if(on.start>TODAY){toast('отметка в будущем');return}
+    on.end=TODAY; delete on.est;
+    save(); renderHealth();
+    const d=cycDur(on);
+    toast('записано: длились '+d+' '+cycPlural(d,'день','дня','дней'));
+    return;
+  }
+  if(c.periods.some(p=>p.start===TODAY)){toast('сегодня уже отмечено');return}
+  c.periods.push({start:TODAY});
+  c.start=TODAY;
+  save(); renderHealth();
+  toast('🩸 отмечено · день 1');
+  /* сразу открываем окно с вопросами — отдельным окном, раздел не растягивается */
+  setTimeout(function(){ try{ dlgOpenModal() }catch(e){} },320);
+}
+function cycDateToggle(){
+  const r=$('#cycDateRow'); if(!r) return;
+  r.hidden=!r.hidden;
+  const p=$('#cycDatePick'); if(p&&!r.hidden) p.value=TODAY;
+}
+function cycBackdate(v){
+  if(!v||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v)) return;
+  if(v>TODAY){toast('это будущая дата');return}
+  const c=cycEnsure();
+  if(c.periods.some(p=>p.start===v)){toast('эта дата уже отмечена');return}
+  c.periods.push(v<TODAY?{start:v,est:1}:{start:v});
+  c.periods.sort((a,b)=>a.start<b.start?-1:1);
+  const past=c.periods.filter(p=>p.start<=TODAY);
+  if(past.length) c.start=past[past.length-1].start;
+  save(); renderHealth();
+  toast('отмечено: '+cycDateLabel(v));
+}
+function cycDel(v){
+  if(!confirm('Убрать отметку '+cycDateLabel(v)+'?')) return;
+  const c=cycEnsure();
+  const i=c.periods.findIndex(p=>p.start===v);
+  if(i<0) return;
+  c.periods.splice(i,1);
+  const past=c.periods.filter(p=>p.start<=TODAY);
+  c.start=past.length?past[past.length-1].start:(c.periods.length?c.periods[c.periods.length-1].start:'');
+  save(); renderHealth();
+}
+function cycShowForm(){
+  const f=$('#cycSetup'); if(f) f.hidden=!f.hidden;
+}
+
+/* ---------- симптомы и выделения ---------- */
+function symKey(){ return SYM_DAY||TODAY }
+function symShift(n){
+  const d=addDays(n,dObj(symKey()));
+  SYM_DAY=(d>=TODAY)?null:d;
+  renderHealth();
+}
+function symMore(){ SYM_OPEN=!SYM_OPEN; renderHealth() }
+function toggleSym(s){
+  const c=cycEnsure(), k=symKey();
+  const arr=c.symptoms[k]=c.symptoms[k]||[];
+  const i=arr.indexOf(s);
+  if(i>=0) arr.splice(i,1); else arr.push(s);
+  save(); renderHealth();
+}
+function flowSet(v){
+  const c=cycEnsure();
+  if(c.flow[TODAY]===v) delete c.flow[TODAY]; else c.flow[TODAY]=v;
+  save(); renderHealth();
+}
+
+/* ---------- отрисовка ---------- */
+function cycTab(t){ CYC_TAB=t; renderHealth() }
+
+function cycAdviceHtml(key,tab){
+  const set=(CYC_ADVICE[key]||CYC_ADVICE.lut)[tab]||[];
+  return set.map(function(x){
+    return '<div class="adv"><b>'+x[0]+'</b><span>'+x[1]+'</span></div>';
+  }).join('');
+}
+
+/* ============ ДНИ КРОВИ: окно с памяткой и вопросами ============
+   Содержание — из памятки «Менструация как священный период»
+   (Анна Замараева). Две вкладки: вопросы и интересное.
+   Ответы хранятся отдельно для каждого цикла, по дате начала. */
+
+const CYC_DIALOG=[
+  {n:1, q:'Как я себя чувствую?'},
+  {n:2, q:'Что мне подсказывает мое тело?'},
+  {n:3, q:'Где я шла против себя в этом цикле?'},
+  {n:4, q:'Мне хочется замедлиться или наоборот действовать?'},
+  {n:5, q:'Что поможет мне восстановиться прямо сейчас?'},
+  {n:6, q:'Чему я говорила да, когда хотела сказать нет?'},
+  {n:7, q:'В чём я могу выбрать легкость для себя?'},
+  {n:8, q:'Что я делаю из «надо», а не из желания?'},
+  {n:9, q:'Что я не разрешаю себе чувствовать?'},
+  {n:10,q:'Где мне нужно перестать бороться?'},
+  {n:11,q:'За что я благодарна своему телу в этом цикле?'},
+  {n:12,q:'Чьи ожидания я несу, кроме своих?'},
+  {n:13,q:'Что я готова отпустить?'},
+  {n:14,q:'Что я готова проявлять в новом цикле?'},
+  {n:15,q:'Что я должна сделать для того, чтобы проявить это?'}
+];
+
+const CYC_PHASES=[
+  {key:'menstr', tag:'зима', nm:'Менструация', days:'1–7 день', arch:'Старица (Старуха Разрушительница)',
+   body:['Потеря крови, низкий уровень энергии, отеки. Это период глубокого сна, тотальной уязвимости и обнажения, честности с собой, уединения и фокуса на внутреннем мире, перерождения.',
+         'Время отдыха — организму нужно больше сна и покоя. Время, когда важно побыть наедине с собой и решить, что ты готова отпустить, а что нести в новый цикл.'],
+   eat:'Нужно больше железа, витамина С, противовоспалительные продукты, больше воды, питательная и теплая пища. Красное мясо, красная рыба, шпинат, цитрусовые, имбирь, куркума, ромашковый чай, гречка, свекла, шампиньоны, черника, голубика, семена подсолнечника, кунжут.'},
+  {key:'foll', tag:'весна', nm:'Фолликулярная', days:'7–14 день', arch:'Дева Создательница',
+   body:['Повышение уровня эстрогена и рост фолликулов. Метафорическое рождение, энергетический подъём, вдохновение, планирование и мягкое начало действия. Энергия постепенно возрастает до пика — овуляции.',
+         'В эту фазу приходит много идей — обязательно записывай. С момента появления на них уже выделилась энергия. Много нереализованных идей — это застой энергии.'],
+   eat:'Поддержание уровня энергии, лёгкие и питательные блюда. Яйца, курица, авокадо, оливковое масло, льняное семя, кешью, семена тыквы, брокколи, морковь, горох, петрушка, стручковая фасоль, цукини, грейпфрут, лимон, лайм, апельсины, гранат, вишня, слива, зелёная чечевица, маш, огурцы, квашеная капуста, форель.'},
+  {key:'ovul', tag:'лето', nm:'Овуляция', days:'14–21 день', arch:'Королева Мать',
+   body:['Выброс эстрогена и ЛГ. Пик энергии и либидо, фокус на внешнем мире, максимальная проявленность в жизни и соцсетях. Время свиданий и секса, фертильность, победа.',
+         'Будь активна, реализуй самые смелые идеи. Женщина может рождать не только детей, но и проекты.'],
+   eat:'Лёгкая пища и детоксикация, антиоксиданты и микроэлементы. Киноа, кукуруза, спаржа, болгарский перец, капуста, баклажан, шпинат, томат, абрикосы, инжир, хурма, клубника, малина, красная чечевица, миндаль, семена льна, фисташки, семена тыквы, тунец, креветки, лосось, куркума.'},
+  {key:'lut', tag:'осень', nm:'Лютеиновая', days:'21–28 день', arch:'Жрица',
+   body:['Динамика прогестерона, усталость, отеки, вздутие живота, повышенная чувствительность. Жрице не нужно ничего доказывать — время сбора плодов: принять достигнутое, завершить начатое, постепенно замедляться.',
+         'Время разговоров, которые улучшают отношения: в эту фазу мы трезво видим мир, без розовых очков. «Неудобные эмоции» и ПМС часто говорят о том, что слишком многое не прожито и не сказано — это важно обсуждать и менять.'],
+   eat:'Успокаивающие и питательные продукты. Картофель, бурый рис, овсянка, пшено, капуста, цветная капуста, сельдерей, огурец, чеснок, имбирь, тыква, редис, батат, яблоки, бананы, авокадо, финики, персик, груша, изюм, нут, семена подсолнечника, грецкий орех, говядина, индейка, камбала, палтус, мята, оливковое масло.'}
+];
+
+const DLG_LUNAR=[
+  ['менструация в полнолуние · лето','Прилив энергии располагает к трансформации. Такой цикл у женщины, которая много отдаёт: месячные обычно обильные и эмоциональные. Сигнал ставить себя и свои потребности на первое место, не растворяться в заботе о других, сохранить ресурс для себя.'],
+  ['менструация в убывающую луну · осень','Подсказка что-то отпустить и с чем-то попрощаться. Фаза отпускания, завершения и очищения: замедляемся, завершаем отложенное, входим в поле внутренней правды. Телу нужно больше сна, любви и заботы.'],
+  ['менструация в новолуние · зима','Классическая менструация. Организм в фазе глубокого очищения и восстановления. Зима, архетип старицы: тишина, перезагрузка, уединение, фокус на внутреннем мире. Хорошее время для практик на очищение, считается временем высокой духовной связи. Нужно много отдыха и сна.'],
+  ['менструация в растущую луну · весна','Восстановление сил и бережный выход из покоя. Женщина медленно накапливает энергию и получает поддержку ритма для целеполагания. Много идей и вдохновения — но помни о физиологии: активные действия заменяем на целеполагание и нежный старт.']
+];
+
+let DLG_KEY='', DLG_OPEN=0, DLG_PHASE='', DLG_FOLD='', DLG_TABV='q';
+
+function dlgStore(){
+  const c=cycEnsure();
+  c.dialog=c.dialog||{};
+  return c.dialog;
+}
+function dlgAnswers(){
+  const p=cycOngoing();
+  const st=dlgStore();
+  return (p&&st[p.start])||{};
+}
+function dlgCurrentKey(){
+  const p=cycOngoing();
+  return p?p.start:(cycStats().lastStart||'');
+}
+
+/* ---------- вкладка «вопросы» ---------- */
+function dlgQuestionsHtml(){
+  const live=!!cycOngoing();
+  const ans=dlgAnswers();
+  const done=CYC_DIALOG.filter(function(it){ return ans[it.n]&&String(ans[it.n]).trim() }).length;
+  return '<div class="dlg-sec" style="margin-top:12px">'
+    + '<div class="dlg-sec-h">честный диалог с собой</div>'
+    + '<div class="dlg-q-wrap">'
+    +   '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px">'
+    +     '<span class="xs muted">Не анкета. Отвечай на то, что отзывается, остальное пропускай.</span>'
+    +     '<span class="dlg-count" id="dlgCount">'+done+' из '+CYC_DIALOG.length+'</span>'
+    +   '</div>'
+    +   '<div class="dlg-list">'+CYC_DIALOG.map(function(it){
+          const v=ans[it.n]||'';
+          return '<div class="dlg-row'+(v.trim()?' answered':'')+'" data-n="'+it.n+'">'
+            +'<button class="dlg-q" type="button" onclick="dlgOpenQ('+it.n+')">'
+            +'<span class="dlg-num">'+it.n+'</span><span>'+esc(it.q)+'</span></button>'
+            +'<div class="dlg-body"><textarea rows="2" '
+            +(live?'placeholder="можно в одно слово…" oninput="dlgSave('+it.n+',this.value)"'
+                  :'placeholder="писать можно в дни крови — эти ответы только для просмотра" disabled')
+            +'>'+esc(v)+'</textarea></div></div>';
+        }).join('')+'</div>'
+    + '</div>'
+    + '<div class="dlg-foot" id="dlgFoot"></div>'
+    + '</div>';
+}
+
+/* ---------- вкладка «интересное» ---------- */
+function dlgFoldBlock(k,title,body){
+  return '<div class="dlg-fold'+(DLG_FOLD===k?' on':'')+'" data-fold="'+k+'">'
+    + '<button class="dlg-fold-h" type="button" onclick="dlgFold(\''+k+'\')">'
+    + '<span>'+title+'</span><span class="arr">▾</span></button>'
+    + '<div class="dlg-fold-b">'+body+'</div></div>';
+}
+function dlgInfoHtml(){
+  const intro='<p class="lead">Менструация сама по себе — это отторжение эндометрия, внутреннего слоя матки, который цикл за циклом создаётся для прикрепления эмбриона.</p>'
+    +'<p>Всё, что мы знаем о месячных от наших мам, в общих чертах говорит только о боли, неудобствах, стыде, нужде скрываться. Многим ничего не объясняли: просто предупредили, вручили прокладки и обезболивающие. Нас с самого начала программируют на боль и страдания — потому что все знания о священности менструации были утеряны.</p>';
+
+  const hist='<p>В разных народах были свои традиции менархе, но это всегда было большое празднование: мужчины рода гордились первыми месячными дочерей — это означало, что девочка плодородна и род будет продолжаться.</p>'
+    +'<p>Женщины создавали <b>красные шатры</b>, куда уходили на время менструации — добровольно, ради покоя, молитв, поддержки и отдыха. В шатры впускали детей, а мужчинам входить было нельзя.</p>'
+    +'<p>Девочку, у которой только начались месячные, торжественно вели по полям, чтобы она окропляла землю кровью, благословляя её на урожай. С этого момента она становилась полноценной участницей женского круга: в её честь проводили круг, передавали мудрость, пели, танцевали, украшали всё красными цветами. В этот день она была в центре внимания.</p>'
+    +'<p>Сейчас женщина должна быть всегда максимально активной и продуктивной, отдых считывается как слабость, а менструация — как наказание. Но вечного лета в женской природе не бывает: это мужские законы, и они нам не подходят.</p>';
+
+  const phases=CYC_PHASES.map(function(ph){
+    return '<div class="dlg-phase'+(DLG_PHASE===ph.key?' on':'')+'" data-ph="'+ph.key+'">'
+      +'<button class="dlg-phase-h" type="button" onclick="dlgPhase(\''+ph.key+'\')">'
+      +'<span class="dlg-tag">'+ph.tag+'</span>'
+      +'<span class="nm">'+ph.nm+'</span>'
+      +'<span class="days">'+ph.days+'</span></button>'
+      +'<div class="dlg-phase-b">'
+      +'<p><b>'+ph.arch+'</b></p>'
+      +ph.body.map(function(t){return '<p>'+t+'</p>'}).join('')
+      +'<p class="eat"><b>питание · </b>'+ph.eat+'</p>'
+      +'</div></div>';
+  }).join('');
+
+  return '<div class="dlg-sec" style="margin-top:12px">'
+    + dlgFoldBlock('intro','Менструация — как священный период', intro)
+    + dlgFoldBlock('hist','Из истории', hist)
+    + '</div>'
+
+    + '<div class="dlg-sec"><div class="dlg-sec-h">два цикла</div>'
+    +   '<div class="dlg-grid2">'
+    +     '<div class="dlg-box"><b>мужской цикл</b><span>24 часа — одни сутки, и каждый день как новая жизнь. Про скорость, чёткость и стабильность. Про путь строго к цели.</span></div>'
+    +     '<div class="dlg-box"><b>женский цикл</b><span>29,5 дня — соответствует лунному циклу. Это 4 фазы, 4 сезона, 4 архетипа.</span></div>'
+    +   '</div>'
+    + '</div>'
+
+    + '<div class="dlg-sec"><div class="dlg-sec-h">четыре фазы</div>'+phases+'</div>'
+
+    + '<div class="dlg-sec"><div class="dlg-sec-h">если дни выпадают на разную луну</div>'
+    +   DLG_LUNAR.map(function(x){ return '<p class="dlg-p"><b>'+x[0]+'. </b>'+x[1]+'</p>' }).join('')
+    +   '<p class="dlg-p">Когда менструации нет — при грудном вскармливании, беременности, приёме гормональных препаратов, — за ориентир берём лунный цикл. Планировать по циклу важно и тогда: иначе непонятно, на что опираться.</p>'
+    + '</div>'
+
+    + '<div class="dlg-sign">по памятке <b>«Менструация — как священный период»</b> · Анна Замараева, женский психолог</div>';
+}
+
+function dlgRender(){
+  const body=$('#dlgBody'); if(!body) return;
+  body.innerHTML=(DLG_TABV==='q')?dlgQuestionsHtml():dlgInfoHtml();
+  const tq=$('#dlgTabQ'), ti=$('#dlgTabI');
+  if(tq) tq.classList.toggle('on', DLG_TABV==='q');
+  if(ti) ti.classList.toggle('on', DLG_TABV==='i');
+  if(DLG_TABV==='q'){ if(DLG_OPEN) dlgOpenQ(DLG_OPEN,true); dlgFoot(); }
+  body.scrollTop=0;
+}
+function dlgTab(k){
+  if(DLG_TABV===k) return;
+  DLG_TABV=k; DLG_OPEN=0; dlgRender();
+}
+function dlgPhase(k){
+  DLG_PHASE=(DLG_PHASE===k)?'':k;
+  document.querySelectorAll('.dlg-phase').forEach(function(el){
+    el.classList.toggle('on',el.getAttribute('data-ph')===DLG_PHASE);
+  });
+}
+function dlgFold(k){
+  DLG_FOLD=(DLG_FOLD===k)?'':k;
+  document.querySelectorAll('.dlg-fold').forEach(function(el){
+    el.classList.toggle('on',el.getAttribute('data-fold')===DLG_FOLD);
+  });
+}
+function dlgOpenQ(n,quiet){
+  const row=document.querySelector('#dlgBody .dlg-row[data-n="'+n+'"]');
+  document.querySelectorAll('#dlgBody .dlg-row').forEach(function(r){ r.classList.remove('open') });
+  if(!row){ DLG_OPEN=0; return; }
+  row.classList.add('open'); DLG_OPEN=n;
+  if(!quiet){ const t=row.querySelector('textarea'); if(t){ try{t.focus({preventScroll:true})}catch(e){t.focus()} } }
+}
+function dlgSave(n,v){
+  const p=cycOngoing(); if(!p) return;
+  const st=dlgStore(), k=p.start;
+  st[k]=st[k]||{};
+  if(v.trim()) st[k][n]=v; else delete st[k][n];
+  const row=document.querySelector('#dlgBody .dlg-row[data-n="'+n+'"]');
+  if(row) row.classList.toggle('answered', !!v.trim());
+  const d=st[k];
+  const done=CYC_DIALOG.filter(function(it){ return d[it.n]&&String(d[it.n]).trim() }).length;
+  const el=$('#dlgCount'); if(el) el.textContent=done+' из '+CYC_DIALOG.length;
+  save(); dlgFoot();
+}
+function dlgFoot(){
+  const el=$('#dlgFoot'); if(!el) return;
+  const p=cycOngoing();
+  if(p){
+    const d=cycDur(p);
+    el.textContent='Ответы сохраняются за этим циклом ('+cycDateLabel(p.start)+', день '+d+'). С новыми месячными откроется чистый лист, а эти останутся в памяти и в облаке.';
+  } else {
+    const s=cycStats();
+    el.textContent='Месячные сейчас не отмечены — ответы открыты на просмотр'+(s.lastStart?' (последний цикл от '+cycDateLabel(s.lastStart)+')':'')+'. Новые ответы можно писать, когда отметишь начало.';
+  }
+}
+function dlgOpenModal(){
+  const ov=$('#dlgOverlay'); if(!ov) return;
+  DLG_KEY=dlgCurrentKey();
+  dlgRender();
+  ov.classList.add('on');
+  document.documentElement.style.overflow='hidden';
+  try{ document.querySelector('.dlg-sheet-close').focus({preventScroll:true}) }catch(e){}
+}
+function dlgCloseModal(){
+  const ov=$('#dlgOverlay'); if(!ov) return;
+  ov.classList.remove('on');
+  document.documentElement.style.overflow='';
+}
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'){ const ov=$('#dlgOverlay'); if(ov&&ov.classList.contains('on')) dlgCloseModal(); }
+});
+document.addEventListener('click',function(e){
+  if(e.target&&e.target.id==='dlgOverlay') dlgCloseModal();
+});
+
+/* ---------- сворачивание карточки цикла ---------- */
+function cycCollapse(){
+  const c=cycEnsure();
+  c.collapsed=!c.collapsed;
+  save(); renderHealth();
+}
+
+function renderCycle(ph){
+  const c=cycEnsure();
+  const on=cycOngoing();
+  const db=$('#cycDlgBtn');
+  if(db) db.classList.toggle('live', !!on);
+  const cc=$('#cycCard');
+  if(cc) cc.classList.toggle('collapsed', !!c.collapsed);
+  const ci=$('#cycFoldIcon');
+  if(ci) ci.textContent=c.collapsed?'▾':'▴';
+  const fb=$('#cycFoldBtn');
+  if(fb) fb.title=c.collapsed?'развернуть карточку цикла':'свернуть до питания, движения и состояния';
+
+  const btn=$('#cycStartBtn');
+  if(btn){
+    btn.textContent = on ? '✓' : '💧';
+    btn.classList.toggle('done', !!on);
+    btn.title = on ? 'нажми, когда закончатся' : 'отметить начало месячных';
+    btn.setAttribute('aria-label', on ? 'месячные идут, отметить окончание' : 'отметить начало месячных');
+  }
+  const hint=$('#cycBtnHint');
+  if(hint){
+    if(on){
+      const d=cycDur(on);
+      hint.textContent='идёт '+d+' '+cycPlural(d,'день','дня','дней')+' · нажми, когда закончатся';
+    } else {
+      const s=cycStats();
+      hint.textContent=s.lastStart?'последнее начало — '+cycDateLabel(s.lastStart)+' ('+cycFromNow(s.lastStart)+')':'нажми в первый день';
+    }
+  }
+
+  if($('#phaseName')) $('#phaseName').textContent=ph.name;
+  if($('#phaseDay'))  $('#phaseDay').textContent='день '+ph.day+' из '+ph.len;
+  if($('#cycleStart')) $('#cycleStart').value=c.start||'';
+  if($('#cycleLen'))   $('#cycleLen').value=ph.len;
+
+  /* длины циклов */
+  const st=$('#cycStats');
+  if(st){
+    const s=cycStats();
+    const bits=[];
+    if(s.last) bits.push('прошлый цикл <b>'+s.last+'</b> '+cycPlural(s.last,'день','дня','дней'));
+    if(s.avg&&s.lens.length>1) bits.push('средний <b>'+s.avg+'</b>');
+    if(s.avgDur) bits.push('месячные <b>'+s.avgDur+'</b> '+cycPlural(s.avgDur,'день','дня','дней'));
+    let html='';
+    if(bits.length) html+='<div class="cyc-st-line">'+bits.join(' <i>·</i> ')+'</div>';
+    else html+='<div class="cyc-st-line dim">отметь начало — и здесь появятся длины циклов</div>';
+    if(s.next) html+='<div class="cyc-st-line dim">следующие ожидаются ≈ <b>'+cycDateLabel(s.next)+'</b> · '+cycFromNow(s.next)+'</div>';
+    st.innerHTML=html;
+  }
+
+  /* полоса фаз */
+  const bar=$('#cycBar'), leg=$('#cycLegend');
+  if(bar) bar.innerHTML=ph.phases.map(function(p){
+    const cls=p.key===ph.key?'on':(ph.day>p.to?'past':'');
+    return '<span class="cyc-seg '+cls+'" style="flex-grow:'+(p.to-p.from+1)+'" title="'+p.short+': '+p.from+'–'+p.to+' день"></span>';
+  }).join('');
+  if(leg) leg.innerHTML=ph.phases.map(function(p){
+    return '<div class="'+(p.key===ph.key?'on':'')+'"><b>'+p.from+'–'+p.to+' день</b>'+p.short+'</div>';
+  }).join('');
+
+  /* советы */
+  const ad=$('#cycAdvice');
+  if(ad) ad.innerHTML='<p class="cyc-tip">'+ph.tip+'</p>'+cycAdviceHtml(ph.key,CYC_TAB);
+  const tabs=document.querySelectorAll('.cyc-tab');
+  for(let i=0;i<tabs.length;i++) tabs[i].classList.toggle('on',tabs[i].getAttribute('data-tab')===CYC_TAB);
+
+  /* симптомы */
+  const k=symKey(), have=c.symptoms[k]||[];
+  let list=SYM_TOP.slice();
+  if(SYM_OPEN){
+    list=[];
+    SYMPTOMS.forEach(function(g){ list=list.concat(g.l) });
+  }
+  have.forEach(function(s){ if(list.indexOf(s)<0) list.push(s) });
+  const sh=$('#symptomChips');
+  if(sh) sh.innerHTML=list.map(function(s){
+    return '<button class="chip '+(have.indexOf(s)>=0?'on':'')+'" onclick="toggleSym(\''+s+'\')">'+s+'</button>';
+  }).join('');
+  if($('#symDateLabel')) $('#symDateLabel').textContent=(k===TODAY?'сегодня':cycDateLabel(k));
+  if($('#symMoreBtn'))   $('#symMoreBtn').textContent=(SYM_OPEN?'меньше':'ещё симптомы');
+
+  /* выделения */
+  const fh=$('#flowChips');
+  if(fh){
+    const cur=c.flow[TODAY]||'';
+    fh.innerHTML=FLOWS.map(function(v){
+      return '<button class="chip '+(cur===v?'on':'')+'" onclick="flowSet(\''+v+'\')">'+v+'</button>';
+    }).join('');
+  }
+
+  /* история */
+  const h=$('#cycHistory');
+  if(h){
+    const all=c.periods;
+    if(!all.length){ h.innerHTML='<div class="xs muted">пока пусто</div>'; }
+    else{
+      const rows=all.slice().reverse().slice(0,8);
+      h.innerHTML=rows.map(function(p){
+        const idx=all.indexOf(p);
+        const prev=idx>0?all[idx-1]:null;
+        let gap='—';
+        if(prev){
+          const d=Math.round((dObj(p.start)-dObj(prev.start))/86400000);
+          if(d>=15&&d<=60) gap=d+' дн.';
+        }
+        const dur=cycDur(p), open=(p===on);
+        const durTxt = dur ? (dur+' '+cycPlural(dur,'день','дня','дней')+(open?' · идёт':'')) : '—';
+        return '<div class="cyc-row">'+
+          '<span class="cyc-d">'+cycDateLabel(p.start)+'</span>'+
+          '<span class="cyc-g">'+gap+'</span>'+
+          '<span class="cyc-l">'+durTxt+'</span>'+
+          '<button class="cyc-x" onclick="cycDel(\''+p.start+'\')" title="убрать отметку">✕</button>'+
+        '</div>';
+      }).join('');
+    }
+  }
+}
+
 function addWorkout(){
   const el=$('#wkInput'); let t='';
   if(el){ t=el.value.trim(); if(!t){el.focus();return} }
@@ -10551,6 +11216,139 @@ window.forceAppUpdate=function(){
 #monthGoals .item,#mTodoList .item,#monthDates .item{align-items:flex-start}
 #monthGoals .item .t b,#mTodoList .item .t b{white-space:normal;line-height:1.4}
 #monthGoals .item .t,#mTodoList .item .t{padding-top:2px}
+
+/* ---------- дни крови: отдельное окно с памяткой ---------- */
+.dlg-open{flex:0 0 auto;width:34px;height:34px;border-radius:50%;border:1px solid rgba(230,185,129,.26);
+  background:rgba(230,185,129,.07);color:var(--gold-strong);font-size:15px;line-height:1;cursor:pointer;
+  display:inline-grid;place-items:center;transition:.18s;font-family:inherit}
+.dlg-open:hover{background:rgba(230,185,129,.16);border-color:rgba(230,185,129,.5);transform:translateY(-1px)}
+.dlg-open.live{background:linear-gradient(148deg,rgba(230,185,129,.22),rgba(190,74,64,.14));
+  border-color:rgba(230,185,129,.6);animation:dlgPulse 2.6s ease-out infinite}
+@keyframes dlgPulse{0%{box-shadow:0 0 0 0 rgba(230,185,129,.38)}70%{box-shadow:0 0 0 11px rgba(230,185,129,0)}100%{box-shadow:0 0 0 0 rgba(230,185,129,0)}}
+
+.dlg-overlay{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;
+  padding:22px;background:rgba(3,10,8,.74);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  opacity:0;pointer-events:none;transition:opacity .22s ease}
+.dlg-overlay.on{opacity:1;pointer-events:auto}
+.dlg-sheet{position:relative;width:min(940px,100%);max-height:min(88vh,900px);display:flex;flex-direction:column;
+  background:linear-gradient(168deg,#0d211b,#0a1a15 62%,#0b1512);border:1px solid rgba(230,185,129,.26);
+  border-radius:24px;box-shadow:0 40px 90px -30px rgba(0,0,0,.9);
+  transform:translateY(14px) scale(.985);transition:transform .26s cubic-bezier(.2,.8,.3,1);overflow:hidden}
+.dlg-overlay.on .dlg-sheet{transform:none}
+.dlg-sheet-head{flex:0 0 auto;display:flex;align-items:flex-start;gap:14px;padding:20px 22px 14px;
+  border-bottom:1px solid rgba(230,185,129,.14);background:linear-gradient(180deg,rgba(230,185,129,.06),transparent)}
+.dlg-sheet-head h3{font-size:19px;letter-spacing:-.02em;margin:2px 0 0;display:flex;align-items:center;gap:9px}
+.dlg-sheet-close{flex:0 0 auto;width:34px;height:34px;border-radius:50%;border:1px solid rgba(230,185,129,.24);
+  background:rgba(230,185,129,.06);color:var(--text-soft);font-size:17px;cursor:pointer;font-family:inherit;
+  display:grid;place-items:center;transition:.16s;margin-left:auto}
+.dlg-sheet-close:hover{background:rgba(230,185,129,.18);color:var(--ink)}
+.dlg-sheet-body{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;padding:16px 22px 22px;
+  scrollbar-width:thin;scrollbar-color:rgba(230,185,129,.35) transparent}
+.dlg-sheet-body::-webkit-scrollbar{width:7px}
+.dlg-sheet-body::-webkit-scrollbar-thumb{background:rgba(230,185,129,.3);border-radius:99px}
+
+.dlg-sec{margin-top:20px}
+.dlg-sec:first-child{margin-top:4px}
+.dlg-sec-h{display:flex;align-items:center;gap:10px;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--muted);font-weight:800;margin-bottom:9px}
+.dlg-sec-h::after{content:'';flex:1 1 auto;height:1px;background:linear-gradient(90deg,rgba(230,185,129,.28),transparent)}
+.dlg-lead{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-size:19px;line-height:1.45;
+  color:var(--gold-strong);margin:0 0 8px;text-wrap:balance}
+.dlg-p{font-size:13px;line-height:1.62;color:var(--text-soft);margin:0 0 9px}
+.dlg-p b{color:var(--ink);font-weight:700}
+.dlg-grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.dlg-box{border:1px solid rgba(230,185,129,.16);border-radius:16px;padding:13px 15px;background:rgba(230,185,129,.035)}
+.dlg-box b{display:block;font-size:12.5px;margin-bottom:5px;color:var(--ink)}
+.dlg-box span{font-size:12px;line-height:1.55;color:var(--muted);display:block}
+
+.dlg-phase{border:1px solid rgba(230,185,129,.16);border-radius:16px;margin-bottom:8px;overflow:hidden;
+  background:rgba(230,185,129,.03);transition:border-color .18s,background .18s}
+.dlg-phase.on{border-color:rgba(230,185,129,.44);background:rgba(230,185,129,.075)}
+.dlg-phase-h{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:11px 14px;
+  font-family:inherit;font-size:12.5px;font-weight:700;color:var(--text-soft);cursor:pointer;text-align:left}
+.dlg-phase-h:hover{color:var(--ink)}
+.dlg-tag{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:800;color:var(--gold-strong);
+  background:rgba(230,185,129,.12);border:1px solid rgba(230,185,129,.22);border-radius:99px;padding:3px 8px}
+.dlg-phase-h .nm{flex:1 1 auto;min-width:0}
+.dlg-phase-h .days{font-size:10.5px;color:var(--muted);font-weight:600;flex:0 0 auto}
+.dlg-phase-b{display:none;padding:2px 14px 13px;border-top:1px solid rgba(230,185,129,.1)}
+.dlg-phase.on .dlg-phase-b{display:block}
+.dlg-phase-b p{font-size:12.5px;line-height:1.6;color:var(--text-soft);margin:9px 0 0}
+.dlg-phase-b .eat{font-size:11.5px;line-height:1.55;color:var(--muted);margin-top:8px}
+.dlg-phase-b .eat b{color:var(--gold-strong)}
+
+.dlg-q-wrap{border:1px solid rgba(230,185,129,.16);border-radius:16px;padding:13px 15px;background:rgba(230,185,129,.035)}
+.dlg-count{font-size:11px;color:var(--muted);font-weight:700;letter-spacing:.04em;flex:0 0 auto}
+.dlg-list{display:grid;gap:6px;margin-top:10px}
+.dlg-row{border-radius:13px;border:1px solid rgba(230,185,129,.14);background:rgba(4,16,12,.3);overflow:hidden;transition:.16s}
+.dlg-row.open{border-color:rgba(230,185,129,.42);background:rgba(230,185,129,.07)}
+.dlg-q{display:flex;align-items:flex-start;gap:9px;width:100%;background:none;border:0;padding:9px 11px;
+  text-align:left;font-family:inherit;font-size:12.5px;font-weight:600;line-height:1.42;color:var(--text-soft);cursor:pointer}
+.dlg-q:hover{color:var(--ink)}
+.dlg-num{flex:0 0 20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:10.5px;font-weight:800;
+  color:var(--gold-strong);background:rgba(230,185,129,.12);border:1px solid rgba(230,185,129,.24);font-variant-numeric:tabular-nums}
+.dlg-row.answered .dlg-num{background:rgba(126,158,96,.92);border-color:transparent;color:#08160f}
+.dlg-body{display:none;padding:0 11px 10px}
+.dlg-row.open .dlg-body{display:block}
+.dlg-body textarea{width:100%;min-height:54px;border-radius:10px;padding:8px 10px;font-family:inherit;font-size:12.5px;
+  line-height:1.45;background:rgba(4,16,12,.5);color:var(--ink);border:1px solid rgba(230,185,129,.2);
+  resize:vertical;outline:none;transition:border-color .18s}
+.dlg-body textarea:focus{border-color:rgba(230,185,129,.55)}
+.dlg-body textarea::placeholder{color:rgba(243,233,214,.32)}
+.dlg-foot{margin-top:12px;font-size:11px;color:var(--muted);line-height:1.5}
+.dlg-sign{margin-top:18px;padding-top:12px;border-top:1px solid rgba(230,185,129,.12);font-size:11px;color:var(--muted)}
+.dlg-sign b{color:var(--text-soft)}
+@media (max-width:760px){
+  .dlg-overlay{padding:0;align-items:flex-end}
+  .dlg-sheet{width:100%;max-height:92vh;border-radius:20px 20px 0 0;border-bottom:0}
+  .dlg-sheet-head{padding:15px 16px 12px}
+  .dlg-sheet-head h3{font-size:17px}
+  .dlg-sheet-body{padding:12px 16px 20px}
+  .dlg-grid2{grid-template-columns:1fr}
+  .dlg-lead{font-size:17px}
+  .dlg-phase-b{padding:2px 12px 12px}
+}
+
+/* ---------- карточка цикла: сворачивание до трёх разделов ---------- */
+.cyc-head-r{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.cyc-fold{width:26px;height:26px;border-radius:50%;border:1px solid rgba(230,185,129,.24);
+  background:rgba(230,185,129,.06);color:var(--muted);font-size:11px;line-height:1;cursor:pointer;
+  display:inline-grid;place-items:center;font-family:inherit;transition:.16s;padding:0}
+.cyc-fold:hover{background:rgba(230,185,129,.18);color:var(--ink);border-color:rgba(230,185,129,.46)}
+#cycCard.collapsed #cycAdvice ~ *{display:none}
+#cycCard.collapsed .cyc-drop-row,
+#cycCard.collapsed #cycDateRow,
+#cycCard.collapsed #cycStats,
+#cycCard.collapsed #cycBar,
+#cycCard.collapsed #cycLegend{display:none}
+#cycCard.collapsed{padding-bottom:18px}
+#cycCard.collapsed #cycTabs{margin-top:12px}
+
+/* ---------- вкладки окна ---------- */
+.dlg-tabs{flex:0 0 auto;display:flex;gap:6px;padding:10px 22px 0;background:linear-gradient(180deg,rgba(230,185,129,.045),transparent)}
+.dlg-tab{flex:1 1 0;padding:9px 12px;border-radius:12px 12px 0 0;border:1px solid transparent;border-bottom:0;
+  background:none;font-family:inherit;font-size:12px;font-weight:700;letter-spacing:.01em;color:var(--muted);
+  cursor:pointer;transition:.16s}
+.dlg-tab:hover{color:var(--text-soft);background:rgba(230,185,129,.06)}
+.dlg-tab.on{color:var(--gold-strong);background:rgba(230,185,129,.1);border-color:rgba(230,185,129,.26)}
+
+.dlg-fold{border:1px solid rgba(230,185,129,.16);border-radius:16px;margin-bottom:8px;overflow:hidden;
+  background:rgba(230,185,129,.03);transition:border-color .18s,background .18s}
+.dlg-fold.on{border-color:rgba(230,185,129,.4);background:rgba(230,185,129,.07)}
+.dlg-fold-h{display:flex;align-items:center;gap:9px;width:100%;background:none;border:0;padding:11px 14px;
+  font-family:inherit;font-size:12.5px;font-weight:700;color:var(--text-soft);cursor:pointer;text-align:left}
+.dlg-fold-h:hover{color:var(--ink)}
+.dlg-fold-h .arr{margin-left:auto;font-size:10px;color:var(--muted);transition:transform .18s}
+.dlg-fold.on .dlg-fold-h .arr{transform:rotate(180deg)}
+.dlg-fold-b{display:none;padding:0 14px 13px;border-top:1px solid rgba(230,185,129,.1)}
+.dlg-fold.on .dlg-fold-b{display:block}
+.dlg-fold-b p{font-size:12.5px;line-height:1.62;color:var(--text-soft);margin:9px 0 0}
+.dlg-fold-b p.lead{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-size:16.5px;
+  line-height:1.45;color:var(--gold-strong);text-wrap:balance}
+@media (max-width:760px){
+  .dlg-tabs{padding:8px 16px 0}
+  .dlg-tab{font-size:11.5px;padding:8px 10px}
+}
 </style>
 
 <div class="wish-wrap" id="wzWrap" aria-hidden="true">
@@ -10737,5 +11535,23 @@ document.addEventListener('keydown',function(e){
   if(w&&w.classList.contains('open')){ wishClose(); }
 });
 </script>
+
+<!-- отдельное окно: дни крови — памятка и диалог с собой -->
+<div class="dlg-overlay" id="dlgOverlay" role="dialog" aria-modal="true" aria-label="диалог с собой в дни крови">
+  <div class="dlg-sheet">
+    <div class="dlg-sheet-head">
+      <div>
+        <div class="eyebrow">дни крови</div>
+        <h3>🕯️ Менструация — как священный период</h3>
+      </div>
+      <button class="dlg-sheet-close" type="button" onclick="dlgCloseModal()" aria-label="закрыть">✕</button>
+    </div>
+    <div class="dlg-tabs">
+      <button class="dlg-tab on" id="dlgTabQ" type="button" onclick="dlgTab('q')">🕯️ вопросы</button>
+      <button class="dlg-tab" id="dlgTabI" type="button" onclick="dlgTab('i')">📖 интересное</button>
+    </div>
+    <div class="dlg-sheet-body" id="dlgBody"></div>
+  </div>
+</div>
 </body>
 </html>
