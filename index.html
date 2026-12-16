@@ -2210,17 +2210,31 @@ input.wp-time[type=time]:focus{outline:none;background:var(--surface-3);border-r
 <style id="ny-css">
 /* ================= НОВОГОДНИЙ ДЕКОР ================= */
 /* --- гирлянда: хвойная лапа + тёплые огоньки --- */
-.ny-garland{position:fixed;left:0;right:0;top:0;height:172px;z-index:45;pointer-events:none;overflow:hidden}
+/* шапка теперь впереди: полог уходит за неё (шапка 40), наверху остаются только свисающие ветки */
+.ny-garland{position:fixed;left:0;right:0;top:0;height:172px;z-index:36;pointer-events:none;overflow:hidden}
 .ny-garland svg{display:block;width:100%;height:172px}
 .ny-bulb{animation:nyTwinkle 1.35s ease-in-out infinite}
 /* --- плотный ярус гирлянды в верхней полосе, выше шапки (независимый слой) --- */
-.ny-crown{position:fixed;left:0;right:0;top:0;height:56px;z-index:44;pointer-events:none;overflow:hidden}
+.ny-crown{position:fixed;left:0;right:0;top:0;height:56px;z-index:34;pointer-events:none;overflow:hidden}
 .ny-crown svg{display:block;width:100%;height:100%}
 @media (max-width:760px){ .ny-crown{height:48px} }
+/* --- 2–3 ветки, перекинутые ПОВЕРХ шапки: резкие, ближе к глазу, с тенью на стекле --- */
+.ny-front{position:fixed;left:0;right:0;top:0;height:152px;z-index:46;pointer-events:none;overflow:hidden}
+.ny-front svg{display:block;width:100%;height:100%;filter:drop-shadow(2px 7px 4px rgba(4,16,12,.6))}
 /* быстрый перелив: каждый огонёк вспыхивает дважды за цикл, соседние вразнобой */
 @keyframes nyTwinkle{0%{opacity:.26}26%{opacity:1}44%{opacity:.42}68%{opacity:.98}84%{opacity:.5}100%{opacity:.26}}
-/* под гирлянду освобождаем полосу в шапке */
-html.ny-xmas .topbar{padding-top:46px}
+/* полоса под гирлянду остаётся, но гирлянда теперь ЗА стеклом шапки:
+   вверху стекло прозрачнее, в полосе меню — плотнее, текст читается */
+html.ny-xmas .topbar{padding-top:46px;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+html.ny-xmas .topbar::before{
+  content:'';position:absolute;left:0;right:0;top:0;bottom:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(to bottom,
+    rgba(8,23,19,.18) 0,
+    rgba(8,23,19,.44) 26px,
+    rgba(8,23,19,.93) 50px,
+    rgba(8,23,19,.74) 78%,
+    rgba(8,23,19,0) 100%);
+}
 @media (max-width:760px){ html.ny-xmas .topbar{padding-top:46px} }
 
 /* --- отсчёт на заставке --- */
@@ -2260,6 +2274,7 @@ html.ny-xmas .topbar{padding-top:46px}
 <body>
 <div class="ny-crown" id="nyCrown" aria-hidden="true"></div>
 <div class="ny-garland" id="nyGarland" aria-hidden="true"></div>
+<div class="ny-front" id="nyFront" aria-hidden="true"></div>
 <div class="intro-gate" id="introGate" role="dialog" aria-modal="true" aria-label="приветствие">
   <div class="ig-inner">
     <span class="ig-mark" aria-hidden="true">✧ ✧ ✧</span>
@@ -2398,7 +2413,7 @@ html.ny-xmas .topbar{padding-top:46px}
       swags.push({ x0: sx, x1: sx + cw });
       sx += cw;
     }
-    var DEEP = [42, 64, 90];
+    var DEEP = [56, 80, 100];
     var drops = [[], [], []];
     swags.forEach(function(sw){
       for (var li = 0; li < LAYERS; li++){
@@ -2664,6 +2679,122 @@ html.ny-xmas .topbar{padding-top:46px}
     host.setAttribute('data-bulbs', total);
   }
 
+  /* ==================== ветки, перекинутые через шапку ====================
+     Полог гирлянды теперь за шапкой. Чтобы вход не выглядел плоским, 2–3 ветки
+     лежат ПОВЕРХ её переднего края: они крупнее фоновых, ближе к глазу и бросают
+     тень на стекло — так и читается глубина: одно за шапкой, другое на ней. */
+  function buildFront(){
+    var host = document.getElementById('nyFront');
+    if (!host) return;
+
+    var W = Math.max(320, Math.round(document.documentElement.clientWidth || window.innerWidth));
+    var mob = W < 620;
+    var bar = document.querySelector('.topbar');
+    var barH = bar ? Math.round(bar.getBoundingClientRect().height) : 0;
+    if (!barH || barH < 40) barH = mob ? 94 : 98;
+    var H = Math.max(112, barH + 54);
+    var rnd = rndFactory(20271227);
+
+    /* сажаем ветки только в свободные поля шапки — подписи меню не закрываем */
+    var brand = bar && bar.querySelector('.brand');
+    var nav   = bar && bar.querySelector('.nav');
+    var acts  = bar && bar.querySelector('.top-actions');
+    var bR = brand ? brand.getBoundingClientRect() : null;
+    var nR = (nav && nav.offsetWidth) ? nav.getBoundingClientRect() : null;
+    var aR = acts ? acts.getBoundingClientRect() : null;
+    var spots = [];
+
+    if (mob){
+      spots.push({ cx: Math.round(W * 0.27), w: 74, depth: Math.round(barH * 0.40) });
+      spots.push({ cx: Math.round(W * 0.73), w: 66, depth: Math.round(barH * 0.34) });
+    } else {
+      var leftFree  = bR ? bR.left : 148;
+      var rightFree = aR ? (W - aR.right) : 148;
+      if (leftFree >= 112)
+        spots.push({ cx: Math.round(leftFree / 2), w: Math.min(126, leftFree - 14), depth: Math.round(barH * 0.92) });
+      if (rightFree >= 100)
+        spots.push({ cx: Math.round(W - rightFree / 2), w: Math.min(114, rightFree - 14), depth: Math.round(barH * 0.76) });
+      var g0 = nR ? nR.right : 0, g1 = aR ? aR.left : W;
+      if (g1 - g0 >= 50)
+        spots.push({ cx: Math.round((g0 + g1) / 2), w: Math.max(44, Math.min(90, g1 - g0 - 8)), depth: Math.round(barH * 0.42) });
+      /* третий коротышка — лежит на верхней кромке, не задевая подписи */
+      if (spots.length < 3)
+        spots.push({ cx: Math.round(W * 0.46), w: 74, depth: Math.round(barH * 0.42) });
+    }
+    if (!spots.length) spots.push({ cx: Math.round(W * 0.5), w: 88, depth: Math.round(barH * 0.3) });
+
+    function bulb(cx, cy, r, halo){
+      var s = '';
+      if (halo) s += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (r * 2.6).toFixed(1) + '" fill="#FFC066" opacity=".17"/>';
+      s += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + r.toFixed(1) + '" fill="#FFD990"/>'
+         + '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (r * 0.68).toFixed(1) + '" fill="#FFF8E2"/>'
+         + '<circle cx="' + (cx - r * 0.26).toFixed(1) + '" cy="' + (cy - r * 0.3).toFixed(1)
+         + '" r="' + (r * 0.32).toFixed(1) + '" fill="#FFFFFF" opacity=".9"/>';
+      return s;
+    }
+
+    var out = '', total = 0;
+    spots.forEach(function(sp){
+      var w = sp.w, d = sp.depth, cx = sp.cx;
+      var x0 = cx - w / 2, x1 = cx + w / 2, y0 = -10;
+      function yAt(x){
+        var u = (x - x0) / (x1 - x0);
+        u = u < 0 ? 0 : (u > 1 ? 1 : u);
+        return y0 + d * Math.pow(Math.sin(Math.PI * u), 0.9);
+      }
+
+      var wire = '', needles = '', halos = '', bulbs = '', cnt = 0, dur = '', dl = '';
+      var i = 0, x, y, k;
+
+      for (x = x0; x <= x1; x += 2.5){
+        y = yAt(x);
+        wire += (i++ ? ' L' : 'M') + x.toFixed(1) + ',' + y.toFixed(1);
+      }
+      /* хвоя: короткие штрихи по обе стороны нити, ближние длиннее фоновых */
+      for (x = x0 + 1; x <= x1 - 1; x += (mob ? 3.4 : 3.0)){
+        y = yAt(x);
+        for (k = 0; k < 4; k++){
+          var ang = 0.7 + rnd() * 1.25, dir = rnd() < 0.5 ? -1 : 1;
+          var len = (mob ? 3.6 : 4.6) + rnd() * 4.2;
+          needles += 'M' + x.toFixed(1) + ',' + y.toFixed(1)
+                   + 'l' + (Math.cos(ang) * len * dir).toFixed(1) + ',' + (Math.sin(ang) * len).toFixed(1);
+        }
+      }
+      /* огоньки: каждый висит на короткой ножке под нитью */
+      var spacing = mob ? 12.5 : 14.5, acc = 0, next = spacing * 0.6;
+      for (x = x0 + 2; x <= x1 - 2; x += 1.6){
+        acc += 1.6;
+        if (acc < next) continue;
+        acc = 0; next = spacing * (0.8 + rnd() * 0.45);
+        y = yAt(x);
+        var r = 2.5 + rnd() * 0.9;
+        var cy = y + r + 1.2;
+        if (cnt % 2 === 0){
+          dur = (0.7 + rnd() * 0.9).toFixed(2);
+          dl  = (-rnd() * 2.2).toFixed(2);
+        }
+        halos += '<circle cx="' + x.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (r * 3.1).toFixed(1) + '" fill="#FFC066" opacity=".09"/>';
+        bulbs += '<g class="ny-bulb" style="animation-duration:' + dur + 's;animation-delay:' + dl + 's">'
+               + '<line x1="' + x.toFixed(1) + '" y1="' + y.toFixed(1) + '" x2="' + x.toFixed(1)
+               + '" y2="' + (cy - r * 0.8).toFixed(1) + '" stroke="#1B241C" stroke-width=".9" opacity=".55"/>'
+               + bulb(x, cy, r, cnt % 2 === 0) + '</g>';
+        cnt++; total++;
+      }
+
+      out += '<g>'
+        + '<path d="' + wire + '" fill="none" stroke="#0F1A12" stroke-width="2.5" opacity=".6" stroke-linecap="round"/>'
+        + '<path d="' + wire + '" fill="none" stroke="#C9A876" stroke-width="1.15" opacity=".45" stroke-linecap="round" transform="translate(0,-0.7)"/>'
+        + '<path d="' + needles + '" fill="none" stroke="#7C9B72" stroke-width="1.15" opacity=".8" stroke-linecap="round"/>'
+        + halos + bulbs + '</g>';
+    });
+
+    host.style.height = H + 'px';
+    host.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H
+      + '" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" focusable="false" aria-hidden="true">'
+      + out + '</svg>';
+    host.setAttribute('data-bulbs', total);
+  }
+
   /* ==================== отсчёт до 2027 ==================== */
   var el = {};
   function grab(){
@@ -2797,6 +2928,7 @@ html.ny-xmas .topbar{padding-top:46px}
     try{ document.documentElement.classList.add('ny-xmas'); }catch(e){}
     buildGarland();
     buildCrown();
+    buildFront();
     tick();
     cdTimer = setInterval(tick, 1000);
     var btn = document.getElementById('igFw');
@@ -2806,12 +2938,12 @@ html.ny-xmas .topbar{padding-top:46px}
     }
     window.addEventListener('resize', function(){
       clearTimeout(rz);
-      rz = setTimeout(function(){ buildGarland(); buildCrown(); }, 220);
+      rz = setTimeout(function(){ buildGarland(); buildCrown(); buildFront(); }, 220);
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
-  setTimeout(function(){ try{ buildGarland(); }catch(e){} try{ buildCrown(); }catch(e){} }, 1200);
+  setTimeout(function(){ try{ buildGarland(); }catch(e){} try{ buildCrown(); }catch(e){} try{ buildFront(); }catch(e){} }, 1200);
 })();
 </script>
 
@@ -5293,7 +5425,7 @@ select option:checked{background:#2A5246;color:var(--gold-strong)}
 </div>
 <script>window.__scriptFail=[];window.__BUILD='v50-quest';</script>
 <script src="photos-config.js?v=20" onerror="window.__scriptFail.push('photos-config.js')"></script>
-<script src="cloud.js?v=35" onerror="window.__scriptFail.push('cloud.js')"></script>
+<script src="cloud.js?v=36" onerror="window.__scriptFail.push('cloud.js')"></script>
 <script src="sync-config.js?v=20" onerror="window.__scriptFail.push('sync-config.js')"></script>
 <script src="sync.js?v=20" onerror="window.__scriptFail.push('sync.js')"></script>
 <script>
@@ -5513,7 +5645,7 @@ function saveTrackDeletes(prev,cur){
     });
   });
 }
-function save(){
+function saveNow(){
   let ch=false;
   try{
     saveTrackDeletes(save._prev||null,S);
@@ -5532,6 +5664,37 @@ function save(){
      раньше вызов стоял внутри try и при ошибке записи правка не уходила никуда */
   if(ch&&window.syncDirty){ try{ window.syncDirty(); }catch(e){} }
 }
+
+/* ---- сохранение с паузой ----
+   Раньше КАЖДАЯ буква в слове дня, в победах и в ответах на вопросы гоняла всё
+   состояние через JSON.stringify дважды и писала в localStorage. На пустом
+   кабинете это незаметно, на годе записей — 100–200 мс на нажатие, текст начинает
+   печататься рывками. Теперь правки копятся 260 мс и сохраняются одной пачкой,
+   но не реже чем раз в 1,8 с подряд, а перед закрытием вкладки — немедленно. */
+const SAVE_DELAY=260, SAVE_MAXWAIT=1800;
+let _svTimer=0, _svFirst=0, _svDirty=false;
+
+function saveFlush(){
+  if(_svTimer){ clearTimeout(_svTimer); _svTimer=0 }
+  _svFirst=0;
+  if(!_svDirty) return;
+  _svDirty=false;
+  try{ saveNow(); }catch(e){}
+}
+function save(){
+  _svDirty=true;
+  const t=Date.now();
+  if(!_svFirst) _svFirst=t;
+  if(t-_svFirst>=SAVE_MAXWAIT){ saveFlush(); return }
+  if(_svTimer) clearTimeout(_svTimer);
+  _svTimer=setTimeout(saveFlush, SAVE_DELAY);
+}
+/* страховка: закрыли вкладку, свернули, ушли в другое приложение — сохраняем сразу */
+window.addEventListener('pagehide', saveFlush);
+window.addEventListener('beforeunload', saveFlush);
+document.addEventListener('visibilitychange', function(){ if(document.hidden) saveFlush() });
+window.addEventListener('blur', saveFlush);
+window.saveFlush=saveFlush;
 
 /* ---- вложения: файлы лежат в IndexedDB, поэтому 5 МБ localStorage их не режут ---- */
 const FILES={
@@ -11926,15 +12089,14 @@ async function importData(input){
       it.full=fid; delete it.data;
     }catch(e){}
   }
-  save(); render(); toast('Данные загружены'+(slots.length?(' · восстановлено фото: '+slots.length):''));
+  saveFlush(); saveNow(); render(); toast('Данные загружены'+(slots.length?(' · восстановлено фото: '+slots.length):''));
 }
 function resetAll(){
   if(!confirm('Сбросить все данные и начать заново?'))return;
   try{localStorage.setItem(LS+'_before_reset',localStorage.getItem(LS)||'')}catch(e){}
-  localStorage.removeItem(LS); S=seed(); save(); render(); toast('Начали заново');
+  localStorage.removeItem(LS); S=seed(); saveFlush(); saveNow(); render(); toast('Начали заново');
 }
-async function packState(){
-  const json=JSON.stringify(S);
+async function packJson(json){
   if(typeof CompressionStream!=='undefined'){
     try{
       const buf=await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();
@@ -11945,6 +12107,8 @@ async function packState(){
   }
   return 'v1.'+btoa(unescape(encodeURIComponent(json)));
 }
+async function packState(){ return packJson(JSON.stringify(S)); }
+try{ window.packJson=packJson; window.packState=packState; }catch(e){}
 async function unpackState(code){
   code=String(code||'').trim();
   if(code.indexOf('v2.')===0){
@@ -12995,13 +13159,41 @@ buildNav();
 /* v15: просим браузер не выселять данные и держим суточную копию в отдельном ключе */
 try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist(); }catch(e){}
 try{
-  var _bkKey=LS+'_day_'+iso();
-  if(!localStorage.getItem(_bkKey)){
-    var _prev=localStorage.getItem(LS);
-    if(_prev) localStorage.setItem(_bkKey,_prev);
-    var _bkKeys=Object.keys(localStorage).filter(function(k){return k.indexOf(LS+'_day_')===0}).sort();
-    while(_bkKeys.length>3){ try{localStorage.removeItem(_bkKeys.shift())}catch(e){} }
-  }
+  /* Суточная копия теперь СЖАТАЯ. Раньше три копии лежали полным текстом —
+     под конец года это 3 x 700 КБ и упор в 5 МБ localStorage.
+     Сжатые — те же данные, но в 5–7 раз меньше, и хватает двух штук. */
+  (function(){
+    var bkKey=LS+'_day_'+iso();
+    if(localStorage.getItem(bkKey)) return;
+    var prev=localStorage.getItem(LS);
+    if(!prev) return;
+    function put(packed){
+      try{
+        localStorage.setItem(bkKey, packed||prev);
+        var ks=Object.keys(localStorage).filter(function(k){return k.indexOf(LS+'_day_')===0}).sort();
+        while(ks.length>2){ try{localStorage.removeItem(ks.shift())}catch(e){} }
+      }catch(e){}
+    }
+    if(typeof packState==='function'){
+      try{ Promise.resolve().then(function(){return packState()}).then(function(v){put(v)}).catch(function(){put('')}); return }catch(e){}
+    }
+    put('');
+  })();
+  /* разово подчищаем копии, оставшиеся от старой версии: они лежат несжатым
+     текстом (по 400+ КБ каждая) и в новом формате не нужны. Новые узнаём по
+     началу 'v2.'/'v1.'. Заодно оставляем не больше двух суточных копий. */
+  (function(){
+    var ks=Object.keys(localStorage).filter(function(k){return k.indexOf(LS+'_day_')===0}).sort();
+    ks.forEach(function(k){
+      var v=''; try{ v=localStorage.getItem(k)||'' }catch(e){ return }
+      if(v.slice(0,3)!=='v2.'&&v.slice(0,3)!=='v1.'){ /* старая несжатая — убираем, но только если есть свежая сжатая */
+        var fresh=ks.some(function(x){ var w=''; try{ w=localStorage.getItem(x)||'' }catch(e){} return w.slice(0,3)==='v2.' });
+        if(fresh){ try{ localStorage.removeItem(k) }catch(e){} }
+      }
+    });
+    ks=Object.keys(localStorage).filter(function(k){return k.indexOf(LS+'_day_')===0}).sort();
+    while(ks.length>2){ try{ localStorage.removeItem(ks.shift()) }catch(e){} }
+  })();
 }catch(e){}
 /* v15: purgeDemo() отключён — он удалял личные записи по совпадению названий */
 save();
